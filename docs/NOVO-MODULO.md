@@ -15,7 +15,7 @@ CREATE TABLE produtos (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 ```
 
-Crie também `database/pgsql/002_produtos.sql` (`GENERATED ALWAYS AS IDENTITY`, `TIMESTAMP`).
+Crie também `database/pgsql/002_produtos.sql` (`GENERATED ALWAYS AS IDENTITY`, `TIMESTAMP`) e `database/sqlite/002_produtos.sql` (`INTEGER PRIMARY KEY AUTOINCREMENT`).
 
 ## 2. Model: `src/modules/produto/models/Produto.php`
 
@@ -140,7 +140,7 @@ Depois, registre a tela:
 
 ## 7. Checklist
 
-- [ ] SQL criado para MySQL **e** PostgreSQL
+- [ ] SQL criado para SQLite, MySQL **e** PostgreSQL
 - [ ] Model com `$columns` sem campos sensíveis e `$fillable` correto
 - [ ] Rotas protegidas; rota pública só com motivo
 - [ ] Entrada validada no controller

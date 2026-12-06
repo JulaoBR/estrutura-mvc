@@ -4,6 +4,25 @@ Todo acesso ao banco passa por `core/database/`. Isso centraliza a conexão, gar
 
 ## Configuração
 
+### SQLite: para começar, sem servidor de banco
+
+É o padrão do `.env.example`:
+
+```
+DB_DRIVER=sqlite
+DB_DATABASE=database/sqlite/app.sqlite   # relativo à raiz do projeto, ou caminho absoluto
+```
+
+- **Criação automática:** na primeira conexão, o arquivo é criado e todos os scripts de `database/sqlite/*.sql` são executados em ordem.
+- **Usuário inicial:** o script `001_usuarios.sql` já cria o usuário **admin / admin**.
+- **Permissão:** a pasta `database/sqlite/` precisa ser gravável pelo servidor web.
+- **Recomeçar do zero:** apague o arquivo `.sqlite`.
+- **Script novo:** ele só roda num banco novo. Num banco que já existe, aplique o script à mão ou apague o arquivo.
+
+O SQLite serve bem para protótipos e sistemas pequenos. Para produção com vários usuários simultâneos, use MySQL/MariaDB ou PostgreSQL.
+
+### MySQL/MariaDB ou PostgreSQL
+
 No `.env`:
 
 ```
@@ -104,13 +123,13 @@ DB::transaction(function () use ($pedido, $itens) {
 
 Uma exceção dentro da função desfaz tudo e sobe para o `ErrorHandling`.
 
-## MySQL x PostgreSQL
+## MySQL x PostgreSQL x SQLite
 
-O código acima funciona nos dois bancos. O query builder resolve sozinho as diferenças de aspas nos nomes e de id no insert (`RETURNING` no PostgreSQL). No SQL cru, quem escreve é responsável por manter a compatibilidade:
+O código acima funciona nos três bancos. O query builder resolve sozinho as diferenças de aspas nos nomes e de id no insert (`RETURNING` no PostgreSQL). No SQL cru, quem escreve é responsável por manter a compatibilidade:
 
 | Cuidado | Faça |
 |---|---|
-| Datas "agora" | calcule no PHP (`date('Y-m-d H:i:s')`) e passe como parâmetro, em vez de `NOW()`/funções do banco |
+| Datas "agora" | calcule no PHP (`date('Y-m-d H:i:s')`) e passe como parâmetro, em vez de `NOW()`/funções do banco (no SQLite, `CURRENT_TIMESTAMP` é UTC) |
 | Booleanos | grave e filtre com `1`/`0` (o PDO envia `false` como texto vazio, que o PostgreSQL rejeita) |
 | Aspas em nomes | evite nomes reservados; no SQL cru, não use `` ` `` (só MySQL) |
 | `LIMIT x, y` | use `LIMIT x OFFSET y` (funciona nos dois) |
@@ -119,4 +138,4 @@ O código acima funciona nos dois bancos. O query builder resolve sozinho as dif
 
 ## Scripts SQL
 
-Ficam em `database/mysql/` e `database/pgsql/`, numerados (`001_usuarios.sql`, `002_produtos.sql`...). Toda mudança de estrutura ganha um arquivo novo **nos dois bancos**. Nunca edite um arquivo que já foi executado em produção.
+Ficam em `database/sqlite/`, `database/mysql/` e `database/pgsql/`, numerados (`001_usuarios.sql`, `002_produtos.sql`...). Toda mudança de estrutura ganha um arquivo novo **para cada banco**. Nunca edite um arquivo que já foi executado em produção.

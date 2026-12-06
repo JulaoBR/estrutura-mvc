@@ -16,7 +16,8 @@ Estrutura base de sistemas web: API PHP (JSON) em `/api/*` + SPA React (TS + Vit
 - Controller: lê a entrada (`Validator::validate`), chama o service, responde com `Response::ok()`. **Sem try/catch.**
 - Erros esperados: `throw new HttpException('mensagem', status, errors)`. O `ErrorHandling` converte em JSON.
 - Banco: **somente** via `core/database` (`Model`, `DB::table()`, `DB::select()`...). Nunca `new PDO` fora de `DB.php`. Nunca concatenar valores em SQL; sempre parâmetros.
-- O SQL precisa funcionar em MySQL **e** PostgreSQL; quando não der, use `DB::driver()` e documente.
+- O SQL precisa funcionar em SQLite, MySQL **e** PostgreSQL; quando não der, use `DB::driver()` e documente. Scripts de estrutura em `database/{sqlite,mysql,pgsql}/`.
+- Sem banco configurado: `DB_DRIVER=sqlite` cria `database/sqlite/app.sqlite` sozinho, com o usuário admin/admin.
 - Rotas exigem login por padrão; rota pública passa `[]` explicitamente. Mutações sempre passam pelo CSRF.
 - Logs: `sys_info()`, `sys_log()`, `sys_security()`, `log_exception()`. Nunca logar senha ou token.
 - Namespaces em minúsculas seguindo as pastas (`src\modules\auth\services`). Módulos em `src/modules/<modulo>/{controller,services,models}`, só com as pastas usadas.

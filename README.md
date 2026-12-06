@@ -13,7 +13,7 @@ O Apache serve os dois do mesmo lugar: o que começa com `/api` vai para o PHP e
 | Camada | Tecnologia |
 |---|---|
 | Backend | PHP 8.1+, PDO, sem framework |
-| Banco | MySQL/MariaDB ou PostgreSQL (escolhido no `.env`) |
+| Banco | SQLite para começar (sem servidor); MySQL/MariaDB ou PostgreSQL em produção (escolhido no `.env`) |
 | Frontend | React 18, TypeScript, Vite, react-router, axios |
 | Estilo | CSS próprio com variáveis (sem biblioteca de UI) |
 | Servidor | Apache com `mod_rewrite` |
@@ -33,33 +33,40 @@ O Apache serve os dois do mesmo lugar: o que começa com `/api` vai para o PHP e
 
 ## Primeiros passos
 
-**Requisitos:** PHP 8.1+ com `pdo_mysql` ou `pdo_pgsql`, Composer, Node 18+ e Apache com `mod_rewrite`.
+**Requisitos:** PHP 8.1+ com `pdo_sqlite` (ou `pdo_mysql`/`pdo_pgsql`), Composer, Node 18+ e Apache com `mod_rewrite`.
 
-1. **Configuração.** Copie `.env.example` para `.env` e preencha os dados do banco:
+### Começo rápido (sem banco)
+
+1. **Configuração e autoload.** O `.env` padrão já usa SQLite. Este projeto não tem dependências externas no composer.
    ```bash
    cp .env.example .env
-   ```
-2. **Autoload do PHP.** Este projeto não tem dependências externas.
-   ```bash
    composer install
    ```
-3. **Banco.** Execute o SQL do seu banco: `database/mysql/001_usuarios.sql` ou `database/pgsql/001_usuarios.sql`.
-4. **Primeiro usuário.** O script pede a senha:
+2. **Entre com `admin` / `admin`.** No primeiro acesso, o banco é criado sozinho em `database/sqlite/app.sqlite`, já com esse usuário. A pasta `database/sqlite/` precisa ter permissão de escrita para o servidor web.
+
+### Usando MySQL/MariaDB ou PostgreSQL
+
+1. No `.env`, troque `DB_DRIVER` para `mysql` ou `pgsql` e preencha `DB_DATABASE`, `DB_HOST`, `DB_PORT`, `DB_USERNAME` e `DB_PASSWORD`.
+2. Execute o SQL do seu banco: `database/mysql/001_usuarios.sql` ou `database/pgsql/001_usuarios.sql`.
+3. Crie o primeiro usuário. O script pede a senha:
    ```bash
    php scripts/criar-usuario.php admin "Administrador" admin@empresa.com
    ```
-5. **Frontend em desenvolvimento.**
-   ```bash
-   cd frontend
-   npm install
-   npm run dev        # http://localhost:5173 — /api é repassado ao PHP
-   ```
-6. **Build para publicar.** O build gera `public/index.html` e `public/assets/` e não apaga o `index.php`.
-   ```bash
-   cd frontend
-   npm run build
-   ```
-   O build é commitado, para que o servidor de produção não precise de Node.
+
+### Frontend
+
+- **Desenvolvimento:**
+  ```bash
+  cd frontend
+  npm install
+  npm run dev        # http://localhost:5173 — /api é repassado ao PHP
+  ```
+- **Build para publicar:**
+  ```bash
+  cd frontend
+  npm run build
+  ```
+  O build gera `public/index.html` e `public/assets/` e não apaga o `index.php`. Ele é commitado, para que o servidor de produção não precise de Node.
 
 **Subpasta ou raiz:** ajuste `VITE_BASE` em `frontend/.env`. Use `/` para publicar na raiz do domínio e `/nome-da-pasta/` para publicar em subpasta.
 
