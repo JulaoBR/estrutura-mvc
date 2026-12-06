@@ -1,0 +1,57 @@
+# Logs
+
+## Onde ficam
+
+`logs/AAAA-MM-DD.log`, um arquivo por dia, na raiz do projeto. A pasta está no `.gitignore` e não é acessível pela web. Ela é criada automaticamente com permissão `0750`.
+
+## Formato
+
+```
+2026-12-06 17:18:08 [0d155fbf] [ERROR] [POST /api/auth/login] [172.18.0.1] /caminho/DB.php:99 PDOException: Connection refused
+#0 /caminho/DB.php(66): core\database\DB::pdo()
+...
+```
+
+| Parte | Significado |
+|---|---|
+| `[0d155fbf]` | id da requisição: todas as linhas do mesmo acesso têm o mesmo id |
+| `[ERROR]` | nível |
+| `[POST /api/...]` | método e rota (no terminal aparece `[CLI]`) |
+| `[172.18.0.1]` | IP do cliente |
+| `arquivo:linha` | onde o log foi gerado |
+
+## Níveis
+
+| Nível | Uso |
+|---|---|
+| `L_ERROR` | exceção não tratada, erro fatal (automático pelo `ErrorHandling`) |
+| `L_WARN`, `L_NOTICE`, `L_DEPRECATED` | avisos do PHP (automático) |
+| `L_INFO` | informação útil para acompanhar o sistema |
+| `L_SECURITY` | falha de login, CSRF inválido, acesso negado |
+
+## Funções
+
+```php
+sys_info('Importação concluída: 120 registros');
+sys_info(['pedido' => $id, 'itens' => $itens]);    // arrays são formatados
+sys_log(L_WARN, 'Estoque negativo no produto ' . $id);
+sys_log(L_INFO, 'Chegou aqui', true);               // true = inclui o stack trace
+sys_security('Tentativa de acesso ao pedido de outro usuário: ' . $id);
+log_exception($e);                                   // classe, mensagem, arquivo:linha e trace
+```
+
+## Captura automática (`syslog/ErrorHandling.php`)
+
+| Situação | O que acontece |
+|---|---|
+| Aviso/notice do PHP | vai para o log e a execução continua |
+| `@` na frente da expressão | ignorado |
+| `HttpException` | resposta com o status dela; só entra no log se o status for 500 ou maior |
+| Outra exceção | `L_ERROR` com o trace e resposta 500 genérica (com `APP_DEBUG=true`, a mensagem real aparece) |
+| Erro fatal (parse, memória...) | capturado no shutdown, `L_ERROR` e resposta 500 |
+
+## Proteções
+
+- **Traces sem argumentos:** `zend.exception_ignore_args`. Senhas passadas para funções não aparecem no log.
+- **Mascaramento:** ao logar arrays, chaves com `senha`, `password`, `token` ou `secret` viram `***`.
+- **Mesmo assim, nunca logue dados sensíveis de propósito.**

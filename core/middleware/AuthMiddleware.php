@@ -2,21 +2,15 @@
 
 namespace core\middleware;
 
+use core\HttpException;
 use core\Request;
-use core\Router;
 
-class AuthMiddleware extends Middleware
+class AuthMiddleware
 {
-    public function _call($object, $next)
+    public function handle(Request $request): void
     {
-        if ($object->security == Router::WITHOUT_AUTH) {
-            return $next($object);
+        if (empty($_SESSION['user_id'])) {
+            throw new HttpException('Sessão expirada. Faça login novamente.', 401);
         }
-
-        if (!isset($_SESSION['user'])) {
-            Request::redirect('/login');
-        }
-
-        return $next($object);
     }
 }

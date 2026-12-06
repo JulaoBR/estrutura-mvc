@@ -1,0 +1,133 @@
+# API
+
+## Declarando rotas
+
+Todas as rotas ficam em `routes/api.php`:
+
+```php
+$router->get('/api/produtos', [ProdutoController::class, 'index']);            // exige login (padrão)
+$router->get('/api/produtos/{id}', [ProdutoController::class, 'show']);
+$router->post('/api/produtos', [ProdutoController::class, 'store']);
+$router->put('/api/produtos/{id}', [ProdutoController::class, 'update']);
+$router->delete('/api/produtos/{id}', [ProdutoController::class, 'destroy']);
+
+$router->get('/api/status', [StatusController::class, 'index'], []);           // pública
+```
+
+- O terceiro argumento é a lista de middlewares. O padrão é `['auth']`; passe `[]` para uma rota pública.
+- POST, PUT, PATCH e DELETE **sempre** passam pelo `csrf`, inclusive em rotas públicas.
+- Parâmetros da URL chegam em `$request->params['id']`.
+- O controller recebe o `Request` como argumento.
+
+## Middlewares
+
+Um middleware é uma classe com o método `handle(Request $request): void`. Para barrar a requisição, ele lança `HttpException`. Se não lançar nada, a requisição segue.
+
+| Apelido | Classe | Faz |
+|---|---|---|
+| `auth` | `core\middleware\AuthMiddleware` | exige usuário logado; caso contrário, 401 |
+| `csrf` | `core\middleware\CsrfMiddleware` | confere o header `X-XSRF-TOKEN`; caso contrário, 403 |
+
+Para criar um middleware novo, como uma checagem de perfil de administrador:
+
+```php
+namespace core\middleware;
+
+class AdminMiddleware
+{
+    public function handle(Request $request): void
+    {
+        if (($_SESSION['perfil'] ?? '') !== 'admin') {
+            throw new HttpException('Acesso negado.', 403);
+        }
+    }
+}
+
+$router->delete('/api/usuarios/{id}', [UsuarioController::class, 'destroy'], ['auth', AdminMiddleware::class]);
+```
+
+O apelido só vale a pena (em `Router::MIDDLEWARES`) quando o middleware for usado em muitas rotas.
+
+## Lendo a entrada
+
+```php
+$request->input();                 // corpo inteiro (JSON ou formulário)
+$request->input('nome');           // um campo
+$request->query('page', 1);        // query string
+$request->params['id'];            // parâmetro da rota
+$request->header('X-Algo');
+$request->ip();
+```
+
+Valide antes de usar. O `Validator` devolve só os campos declarados e já sem espaços nas pontas:
+
+```php
+$dados = Validator::validate($request->input(), [
+    'nome'  => 'required|max:150',
+    'email' => 'required|email',
+    'senha' => 'required|min:8',
+]);
+```
+
+As regras são `required`, `email`, `min:N` e `max:N`. Quando há erro, o `Validator` lança 422 com a mensagem de cada campo.
+
+## Formato das respostas
+
+Toda resposta é JSON (`Content-Type: application/json; charset=utf-8`).
+
+**Sucesso**, gerado por `Response::ok($data, $mensagem = null, $status = 200)`:
+
+```json
+{ "success": true, "data": { "id": 1, "nome": "Ana" }, "message": "Salvo com sucesso." }
+```
+
+**Erro**, gerado por `throw new HttpException(...)` ou `Response::error(...)`:
+
+```json
+{ "success": false, "message": "Verifique os campos informados.", "errors": { "email": "E-mail inválido." } }
+```
+
+**Lista paginada**, gerada por `->paginate($page, $perPage)`:
+
+```json
+{ "success": true, "data": { "items": [ ... ], "total": 42, "page": 1, "perPage": 20 } }
+```
+
+## Status HTTP
+
+| Status | Quando |
+|---|---|
+| 200 | sucesso |
+| 201 | registro criado (`Response::ok($dados, 'Criado.', 201)`) |
+| 401 | não logado ou sessão expirada |
+| 403 | token CSRF inválido ou sem permissão |
+| 404 | rota ou registro não encontrado |
+| 405 | rota existe, mas com outro método |
+| 422 | dados inválidos (`errors` por campo) |
+| 429 | excesso de tentativas (login) |
+| 500 | erro inesperado; detalhes só no log. Com `APP_DEBUG=true`, a mensagem real aparece na resposta |
+
+## Erros: sem try/catch no controller
+
+```php
+public function show(Request $request): void
+{
+    $produto = Produto::find($request->params['id']);
+    if (!$produto) {
+        throw new HttpException('Produto não encontrado.', 404);
+    }
+
+    Response::ok($produto);
+}
+```
+
+Use try/catch só quando for **tratar** o erro de verdade, por exemplo tentar outra opção. Nunca use try/catch só para logar e responder: o `ErrorHandling` já faz isso.
+
+## Rotas existentes
+
+| Método | Rota | Acesso | Descrição |
+|---|---|---|---|
+| GET | `/api/auth/me` | pública | usuário logado ou `null` |
+| POST | `/api/auth/login` | pública | `{ login, senha }` → usuário |
+| POST | `/api/auth/logout` | logado | encerra a sessão |
+| GET | `/api/home` | logado | dados da tela inicial |

@@ -1,0 +1,41 @@
+# CLAUDE.md
+
+Estrutura base de sistemas web: API PHP (JSON) em `/api/*` + SPA React (TS + Vite) no mesmo projeto. Detalhes em [README.md](README.md) e [docs/](docs/).
+
+## Regra principal: sem excesso de engenharia
+
+- Não crie arquivo, classe, função, interface ou pasta sem uso real **agora**.
+- Não crie camadas que só repassam chamadas. Interface só com 2+ implementações reais.
+- Prefira função simples a padrão de projeto. Não adicione dependência (composer/npm) sem necessidade clara.
+- Remova código morto (funções, imports, arquivos sem uso) no mesmo trabalho.
+- Antes de terminar, revise: dá para fazer com menos arquivos/código sem perder clareza ou segurança?
+
+## Convenções do backend
+
+- Fluxo: `routes/api.php` → middlewares → `Controller` → `Service` (regra de negócio) → `Model`/`DB`.
+- Controller: lê a entrada (`Validator::validate`), chama o service, responde com `Response::ok()`. **Sem try/catch.**
+- Erros esperados: `throw new HttpException('mensagem', status, errors)`. O `ErrorHandling` converte em JSON.
+- Banco: **somente** via `core/database` (`Model`, `DB::table()`, `DB::select()`...). Nunca `new PDO` fora de `DB.php`. Nunca concatenar valores em SQL; sempre parâmetros.
+- O SQL precisa funcionar em MySQL **e** PostgreSQL; quando não der, use `DB::driver()` e documente.
+- Rotas exigem login por padrão; rota pública passa `[]` explicitamente. Mutações sempre passam pelo CSRF.
+- Logs: `sys_info()`, `sys_log()`, `sys_security()`, `log_exception()`. Nunca logar senha ou token.
+- Namespaces em minúsculas seguindo as pastas (`src\modules\auth\services`). Módulos em `src/modules/<modulo>/{controller,services,models}`, só com as pastas usadas.
+- Textos para o usuário em português.
+
+## Convenções do frontend
+
+- Chamadas à API só por `get`/`post` de `frontend/src/api.ts` (já tratam CSRF, 401 e o formato `{success,data}`).
+- Erro para o usuário: `mensagemErro(erro)`.
+- Estado de login: `useAuth()`. Estilo: classes em `styles.css` usando as variáveis CSS; sem biblioteca de UI.
+- Novas telas: página em `src/pages/` (ou `src/modules/<modulo>/` quando crescer), rota em `App.tsx`, item em `MENU` no `Layout.tsx`.
+
+## Comandos
+
+- PHP no ambiente dev: `docker exec -w /var/www/html/estrutura-mvc dev-php <comando>` (ex.: `composer install`, `php -l arquivo.php`).
+- API dev: `http://127.0.0.1:8083/estrutura-mvc/api/...`
+- Frontend: `cd frontend && npm run dev` (dev) / `npm run build` (gera `public/index.html` + `public/assets/`, commitados).
+- Novo usuário: `php scripts/criar-usuario.php <login> "<nome>" [email]`.
+
+## Documentação
+
+Ao mudar arquitetura, regras ou convenções, atualize o documento correspondente em `docs/` no mesmo trabalho.

@@ -1,0 +1,41 @@
+# Segurança
+
+## O que já está implementado
+
+| Proteção | Onde | Como |
+|---|---|---|
+| Sessão segura | `core/Session.php` | cookie `httponly`, `SameSite=Lax`, `secure` em HTTPS, `use_strict_mode`, com path limitado à pasta do sistema |
+| Fixação de sessão | `AuthService::login` | `session_regenerate_id(true)` no login e no logout |
+| CSRF | `core/middleware/CsrfMiddleware.php` | token na sessão + cookie `XSRF-TOKEN`; o axios devolve no header `X-XSRF-TOKEN`; comparação com `hash_equals`. Vale para toda mutação, inclusive o login |
+| Senhas | `AuthService` / `scripts/criar-usuario.php` | `password_hash` / `password_verify`, com rehash automático quando o algoritmo padrão muda |
+| Força bruta | `AuthService::login` | 5 tentativas erradas por login+IP em 15 min → 429 |
+| Enumeração de usuários | `AuthService::login` | mesma mensagem e mesmo tempo para login inexistente e senha errada |
+| SQL injection | `core/database/` | bind em todos os valores; nomes de tabela/coluna validados; operadores em lista fechada |
+| Exposição de dados | `Model::$columns` | `senha_hash` nunca sai nas consultas padrão |
+| Rotas protegidas | `Router` | toda rota exige login, a menos que seja declarada pública |
+| Vazamento de erros | `ErrorHandling` | `display_errors=0`; o cliente recebe mensagem genérica e o detalhe vai para o log |
+| Headers | `public/index.php` | `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: same-origin` |
+| Arquivos internos | `.htaccess` | só `public/` é acessível; `.env`, `logs/`, `src/` ficam fora |
+| Logs | `syslog/SystemLog.php` | traces sem argumentos de função; chaves `senha/password/token/secret` mascaradas |
+| XSS | React | o React escapa tudo que renderiza |
+
+## Regras obrigatórias
+
+1. **SQL:** nunca concatene valores. Use `?`/`:nome` ou o query builder.
+2. **Rota pública** é exceção e precisa de motivo. Ao criar uma, revise o que ela devolve.
+3. **Entrada:** valide com `Validator` no controller. Não confie em nada vindo do cliente, nem em campos "escondidos".
+4. **Escape na saída, não na entrada:** não aplique `htmlspecialchars` em dados que vão para o banco. O React já escapa. Nunca use `dangerouslySetInnerHTML` com dado do usuário.
+5. **Dados por usuário:** quando um registro pertence a alguém, filtre sempre pelo dono (`where('usuario_id', $_SESSION['user_id'])`), inclusive em `find`, `update` e `delete`.
+6. **Logs:** nunca grave senha, token, número de cartão ou documento completo.
+7. **Segredos** ficam só no `.env`, que nunca é commitado. `frontend/.env` é público e não pode ter segredos.
+8. **Produção:** `APP_DEBUG=false`, HTTPS obrigatório (o cookie vira `secure` automaticamente) e a pasta `logs/` sem acesso público.
+9. **Upload de arquivos (quando houver):** valide tipo e tamanho, gere um nome novo e salve fora de `public/`.
+
+## Checklist de publicação
+
+- [ ] `.env` de produção com `APP_DEBUG=false` e um usuário de banco com permissões mínimas (sem `root`)
+- [ ] HTTPS ativo
+- [ ] `composer install --no-dev --optimize-autoloader`
+- [ ] Build do frontend atualizado (`npm run build`)
+- [ ] OPcache ligado no PHP
+- [ ] `logs/` com permissão só para o usuário do servidor web

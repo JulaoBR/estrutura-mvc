@@ -2,136 +2,93 @@
 
 namespace core;
 
-use core\Middleware;
-class Router 
+use core\middleware\AuthMiddleware;
+use core\middleware\CsrfMiddleware;
+
+/**
+ * Rotas da API.
+ *
+ * $router->get('/api/usuarios/{id}', [UsuarioController::class, 'show']);         // exige login (padrão)
+ * $router->post('/api/auth/login', [AuthController::class, 'login'], []);         // pública
+ * $router->delete('/api/x/{id}', [XController::class, 'destroy'], ['auth', AdminMiddleware::class]);
+ *
+ * Middlewares: apelidos de MIDDLEWARES ou nome de classe com método handle(Request).
+ * POST/PUT/PATCH/DELETE sempre passam pelo CSRF, inclusive rotas públicas.
+ */
+class Router
 {
-    public $routes;
+    private const MIDDLEWARES = [
+        'auth' => AuthMiddleware::class,
+        'csrf' => CsrfMiddleware::class,
+    ];
 
-    const AUTH = "AUTENTICAR";
-    const WITHOUT_AUTH = "SEM_AUTENTICACAO";
+    private array $routes = [];
 
-    const ERROR_CONTROLLER = '';
-    const DEFAULT_ACTION = '';
-
-    private static $entry_func = null;
-    private static $security_routes = null;
-
-    public function run($routes)
+    public function get(string $path, array $action, array $middleware = ['auth']): void
     {
-        $middleware = new Middleware();
+        $this->add('GET', $path, $action, $middleware);
+    }
 
-        $method = Request::getMethod();
-        $route = Request::getRoute();
+    public function post(string $path, array $action, array $middleware = ['auth']): void
+    {
+        $this->add('POST', $path, $action, $middleware);
+    }
 
-        $module = "error";
-        $controller = self::ERROR_CONTROLLER;
-        $entry_func = self::DEFAULT_ACTION;
-        $security = null;
+    public function put(string $path, array $action, array $middleware = ['auth']): void
+    {
+        $this->add('PUT', $path, $action, $middleware);
+    }
 
-        $packing = $routes[$method][$route] ?? null;
-        if (!is_null($packing)) {
-            $callback = $packing[0];
-            $security = $packing[1];
+    public function patch(string $path, array $action, array $middleware = ['auth']): void
+    {
+        $this->add('PATCH', $path, $action, $middleware);
+    }
 
-            self::$security_routes = $security;
+    public function delete(string $path, array $action, array $middleware = ['auth']): void
+    {
+        $this->add('DELETE', $path, $action, $middleware);
+    }
 
-            $c = explode('@', $callback);
-            $module     = $c[0];
-            $controller = $c[1];
-            $entry_func = $c[2];
-        } else {
-            sys_info('ROTA NAO ENCONTRADA');
+    public function dispatch(Request $request): void
+    {
+        $path = $request->path();
+        $method = $request->method();
+        $pathExists = false;
+
+        foreach ($this->routes as [$routeMethod, $pattern, $action, $middleware]) {
+            if (!preg_match($pattern, $path, $matches)) {
+                continue;
+            }
+
+            if ($routeMethod !== $method) {
+                $pathExists = true;
+                continue;
+            }
+
+            $request->params = array_filter($matches, 'is_string', ARRAY_FILTER_USE_KEY);
+
+            foreach ($middleware as $name) {
+                $class = self::MIDDLEWARES[$name] ?? $name;
+                (new $class())->handle($request);
+            }
+
+            [$controller, $function] = $action;
+            (new $controller())->$function($request);
             return;
         }
 
-        $controller = "\src\\modules\\$module\\controller\\$controller";
-        
-        $defined_controller = new $controller();
-
-        static::$entry_func = $entry_func;
-
-        $middleware->runController(
-            $route, $security, $defined_controller, $entry_func, $method
-        );
+        throw $pathExists
+            ? new HttpException('Método não permitido.', 405)
+            : new HttpException('Rota não encontrada.', 404);
     }
 
-    public static function getSecurityRoutes() 
+    private function add(string $method, string $path, array $action, array $middleware): void
     {
-        return self::$security_routes;
-    }
-
-    public static function getEntryFunction()
-    {
-        return static::$entry_func;
-    }
-
-    private static function get_class_constants()
-    {
-        $reflect = new \ReflectionClass(__CLASS__);
-        return $reflect->getConstants();
-    }
-
-    public function getSecurityActionsByRoute($route)
-    {
-        $SECURITY_INDEX = 1;
-
-        $packing = $this->routes['GET']['/' . $route] ??
-                   $this->routes['GET'][$route] ?? null;
-
-        if (!is_null($packing)) {
-            return $packing[$SECURITY_INDEX];
-        } else {
-            return null;
-        }
-    }
-
-    public static function isAValidAction(string|bool $action)
-    {
-        if (is_bool($action)) {
-            return true;
+        if ($method !== 'GET') {
+            array_unshift($middleware, 'csrf');
         }
 
-        $action_var = strtoupper($action);
-        if (self::get_class_constants()[$action_var] == $action) {
-            return true;
-        } else {
-            return false;
-        }
-    }
-
-    public function get(string $uri, $action, $security_action = null)
-    {
-        if (isset($this->routes['GET'][$uri])) {
-            sys_log(L_ERROR, "GET Route $uri defined multiple times");
-        }
-
-        $this->routes['GET'][$uri] = [$action, $security_action];
-    }
-
-    public function post(string $uri, $action, $security_action = null)
-    {
-        if (isset($this->routes['POST'][$uri])) {
-           sys_log(L_ERROR, "POST Route $uri defined multiple times");
-        }
-
-        $this->routes['POST'][$uri] = [$action, $security_action];
-    }
-
-    public function put(string $uri, $action)
-    {
-        if (isset($this->routes['PUT'][$uri])) {
-            sys_log(L_ERROR, "PUT Route $uri defined multiple times");
-        }
-
-        $this->routes['PUT'][$uri] = $action;
-    }
-
-    public function delete(string $uri, $action)
-    {
-        if (isset($this->routes['DELETE'][$uri])) {
-            sys_log(L_ERROR, "DELETE Route $uri defined multiple times");
-        }
-
-        $this->routes['DELETE'][$uri] = $action;
+        $pattern = '#^' . preg_replace('#\{(\w+)\}#', '(?P<$1>[^/]+)', '/' . trim($path, '/')) . '$#';
+        $this->routes[] = [$method, $pattern, $action, array_unique($middleware)];
     }
 }

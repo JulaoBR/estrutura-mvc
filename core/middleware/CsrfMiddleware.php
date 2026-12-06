@@ -2,16 +2,19 @@
 
 namespace core\middleware;
 
+use core\HttpException;
 use core\Request;
+use core\Session;
 
-class CsrfMiddleware extends Middleware
+class CsrfMiddleware
 {
-    public function _call($object, $next)
+    public function handle(Request $request): void
     {
-        if (Request::isPostRequest()) {
-            $token = $_POST['csrf_token'] ?? '';
-        }
+        $token = $request->header('X-XSRF-TOKEN') ?? '';
 
-        return $next($object);
+        if ($token === '' || !hash_equals(Session::csrfToken(), $token)) {
+            sys_security('Token CSRF inválido');
+            throw new HttpException('Token de segurança inválido. Recarregue a página.', 403);
+        }
     }
 }

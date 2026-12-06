@@ -4,90 +4,62 @@ namespace core;
 
 class Request
 {
-    private static $route = null;
-    private static $route_referer = null;
+    /** Parâmetros da rota, ex.: /api/usuarios/{id} -> $request->params['id'] */
+    public array $params = [];
 
-    public static function redirect($url)
+    private ?array $body = null;
+
+    public function method(): string
     {
-        $url = Request::getBaseUrl() . $url;
-        echo '<script type="text/javascript">';
-        echo 'window.location.href="' . $url . '";';
-        echo '</script>';
-        echo '<noscript>';
-        echo '<meta http-equiv="refresh" content="0;url=' . $url . '" />';
-        echo '</noscript>';
-        exit;
+        return strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
     }
 
-    public static function getDomain()
+    /** Caminho da requisição sem a subpasta de instalação, ex.: /api/auth/me */
+    public function path(): string
     {
-        return strtolower($_SERVER['SERVER_NAME']);
-    }
+        $uri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+        $base = self::basePath();
 
-    public static function getBaseUrl()
-    {
-        $base = (isset($_SERVER['HTTPS']) && strtolower($_SERVER['HTTPS']) == 'on') ? 'https://' : 'http://';
-        $base .= $_SERVER['SERVER_NAME'];
-        if ($_SERVER['SERVER_PORT'] != '80') {
-            $base .= ':' . $_SERVER['SERVER_PORT'];
+        if ($base !== '' && str_starts_with($uri, $base)) {
+            $uri = substr($uri, strlen($base));
         }
 
-        $base .= __BASEDIR__;
-
-        return $base;
+        return '/' . trim($uri, '/');
     }
 
-    public static function getMethod()
+    /** Subpasta onde o sistema está publicado ('' na raiz do domínio, '/estrutura-mvc' em subpasta). */
+    public static function basePath(): string
     {
-        return $_SERVER['REQUEST_METHOD'];
+        $dir = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? ''));
+
+        return rtrim(preg_replace('#/public$#', '', $dir), '/');
     }
 
-    public static function getRoute()
+    public function query(string $key, mixed $default = null): mixed
     {
-        if (is_null(self::$route)) {
-            $url = filter_input(INPUT_GET, 'request');
-            $url = str_replace(__BASEDIR__, '', $url ?? '');
-            self::$route = "/" . $url;
+        return $_GET[$key] ?? $default;
+    }
+
+    /** Corpo da requisição (JSON ou formulário). Sem chave, devolve tudo. */
+    public function input(?string $key = null, mixed $default = null): mixed
+    {
+        if ($this->body === null) {
+            $isJson = str_contains($this->header('Content-Type') ?? '', 'application/json');
+            $this->body = $isJson ? (json_decode(file_get_contents('php://input'), true) ?: []) : $_POST;
         }
 
-        return self::$route;
+        return $key === null ? $this->body : ($this->body[$key] ?? $default);
     }
 
-    public static function getRouteReferer()
+    public function header(string $name): ?string
     {
-        if (is_null(self::$route_referer)) {
-            $referer = $_SERVER['HTTP_REFERER'];
-            $url = explode("?", $referer);
-            $url = str_replace(__BASEDIR__, '', $url[0] ?? '');
-            $url = str_replace(self::getDomain(), '', $url ?? '');
-            $url = str_replace(['https', 'http', ':', '/'], '', $url ?? '');
-            self::$route_referer =  $url;
-        }
+        $key = strtoupper(str_replace('-', '_', $name));
 
-        return self::$route_referer;
+        return $_SERVER['HTTP_' . $key] ?? $_SERVER[$key] ?? null;
     }
 
-    public static function isXmlHttpRequest() : bool
+    public function ip(): string
     {
-        if (
-            !empty($_SERVER['HTTP_X_REQUESTED_WITH']) &&
-            strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) == 'xmlhttprequest'
-        ) {
-            return true;
-        }
-        return false;
-    }
-
-    public static function isPostRequest() : bool
-    {
-        if (strtoupper($_SERVER['REQUEST_METHOD']) === 'POST') {
-            return true;
-        }
-        return false;
-    }
-
-    public static function getIPAdress()
-    {
-        return $_SERVER['REMOTE_ADDR'];
+        return $_SERVER['REMOTE_ADDR'] ?? '';
     }
 }

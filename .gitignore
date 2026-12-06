@@ -1,6 +1,4 @@
-/config/Config.php
+/.env
 /vendor/
 /logs/
-
-/public/assets/lib/bootstrap/css/bootstrap.min.css
-/public/assets/lib/bootstrap/js/bootstrap.bundle.min.js
+/frontend/node_modules/

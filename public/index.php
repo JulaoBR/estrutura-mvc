@@ -1,29 +1,26 @@
 <?php
 
-define('APP_START', microtime(true));
+// Entrada da API. O frontend (index.html + assets/) é servido direto pelo Apache.
 
-$session_name = session_name();
+use config\Config;
+use core\Request;
+use core\Router;
+use core\Session;
 
-require '../vendor/autoload.php';
+ini_set('display_errors', '0');
+error_reporting(E_ALL);
 
-session_name($session_name);
-session_start();
+require dirname(__DIR__) . '/vendor/autoload.php';
 
-$php_self = filter_input(INPUT_SERVER, 'PHP_SELF', FILTER_SANITIZE_URL);
-$basedir = str_replace("/index.php", "", (string)$php_self);
+ErrorHandling::register();
+date_default_timezone_set(Config::get('APP_TIMEZONE', 'America/Sao_Paulo'));
 
-define("__BASEDIR__", $basedir);
-define("__ROOT__", __DIR__ . "/../");
-define("__SRC__", __DIR__  . "/../src/");
+header('X-Content-Type-Options: nosniff');
+header('X-Frame-Options: DENY');
+header('Referrer-Policy: same-origin');
 
-require __DIR__ . '/../syslog/SystemLog.php';
-require __DIR__ . '/../syslog/ErrorHandling.php';
-require __DIR__ . '/../routes/Routes.php';
+Session::start();
 
-date_default_timezone_set('America/Sao_Paulo');
-
-ini_set('display_errors', 0);
-set_error_handler(['ErrorHandling', 'exception']);
-register_shutdown_function(['ErrorHandling', 'shutdown']);
-
-$router->run($router->routes);
+$router = new Router();
+require dirname(__DIR__) . '/routes/api.php';
+$router->dispatch(new Request());

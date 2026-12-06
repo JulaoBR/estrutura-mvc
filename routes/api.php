@@ -1,0 +1,20 @@
+<?php
+
+/**
+ * Rotas da API. Por padrão toda rota exige login ('auth').
+ * Rota pública: passe [] como terceiro argumento.
+ * POST/PUT/PATCH/DELETE sempre validam o token CSRF.
+ *
+ * @var core\Router $router
+ */
+
+use src\modules\auth\controller\AuthController;
+use src\modules\home\controller\HomeController;
+
+// Autenticação
+$router->get('/api/auth/me', [AuthController::class, 'me'], []);
+$router->post('/api/auth/login', [AuthController::class, 'login'], []);
+$router->post('/api/auth/logout', [AuthController::class, 'logout']);
+
+// Home
+$router->get('/api/home', [HomeController::class, 'index']);
