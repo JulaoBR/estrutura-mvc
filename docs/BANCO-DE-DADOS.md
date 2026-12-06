@@ -6,11 +6,11 @@ Todo acesso ao banco passa por `core/database/`. Isso centraliza a conexão, gar
 
 ### SQLite: para começar, sem servidor de banco
 
-É o padrão do `.env.example`:
+É o padrão do `config/.env.example`:
 
 ```
 DB_DRIVER=sqlite
-DB_DATABASE=database/sqlite/app.sqlite   # relativo à raiz do projeto, ou caminho absoluto
+DB_DATABASE=        # vazio = database/sqlite/<dominio>.sqlite; ou caminho relativo à raiz / absoluto
 ```
 
 - **Criação automática:** na primeira conexão, o arquivo é criado e todos os scripts de `database/sqlite/*.sql` são executados em ordem.
@@ -23,7 +23,7 @@ O SQLite serve bem para protótipos e sistemas pequenos. Para produção com vá
 
 ### MySQL/MariaDB ou PostgreSQL
 
-No `.env`:
+No `.env` do domínio (`config/clients/<dominio>/.env`):
 
 ```
 DB_DRIVER=mysql        # mysql (MySQL/MariaDB) ou pgsql (PostgreSQL)

@@ -1,18 +1,20 @@
 <?php
 
 // Cria um usuário com senha (password_hash).
-// Uso: php scripts/criar-usuario.php <login> "<nome>" [email]
+// Uso: APP_HOST=<dominio> php scripts/criar-usuario.php <login> "<nome>" [email]
 
+use config\Config;
 use src\modules\auth\models\Usuario;
 
 require dirname(__DIR__) . '/vendor/autoload.php';
 
 ErrorHandling::register();
+Config::host(); // falha logo se APP_HOST não foi informado
 
 [, $login, $nome, $email] = $argv + [null, null, null, null];
 
 if (!$login || !$nome) {
-    fwrite(STDERR, "Uso: php scripts/criar-usuario.php <login> \"<nome>\" [email]\n");
+    fwrite(STDERR, "Uso: APP_HOST=<dominio> php scripts/criar-usuario.php <login> \"<nome>\" [email]\n");
     exit(1);
 }
 

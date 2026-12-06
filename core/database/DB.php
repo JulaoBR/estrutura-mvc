@@ -96,7 +96,7 @@ class DB
         $name = Config::get('DB_DATABASE');
 
         if ($driver === 'sqlite') {
-            return self::$pdo = self::sqlite($name ?: 'database/sqlite/app.sqlite');
+            return self::$pdo = self::sqlite($name ?: 'database/sqlite/' . Config::host() . '.sqlite');
         }
 
         $dsn = match ($driver) {

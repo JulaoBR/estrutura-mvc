@@ -65,7 +65,10 @@ Um módulo simples pode ir do controller direto ao model, sem service. **Crie o 
 
 ## Configuração
 
-- **Backend:** `.env` na raiz, lido por `config\Config::get('CHAVE', padrao)`. Valores `true`/`false` viram booleanos.
+- **Backend:** um `.env` por domínio, em `config/clients/<dominio>/.env`, lido por `config\Config::get('CHAVE', padrao)`. Valores `true`/`false` viram booleanos. O modelo fica em `config/.env.example`.
+  - **Origem do domínio:** na web, vem do header `Host`, sem porta e em minúsculas; no terminal, vem de `APP_HOST`.
+  - **Mesmo código, vários clientes:** cada domínio aponta para o seu banco. Com SQLite, cada domínio tem o seu arquivo.
+  - **Domínio sem pasta:** a API responde 500, e o log explica o motivo.
 - **Frontend:** `frontend/.env`, com as variáveis `VITE_*`. São públicas: tudo nesse arquivo vai para o navegador.
 
 ## Decisões

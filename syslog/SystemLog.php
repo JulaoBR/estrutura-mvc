@@ -1,5 +1,7 @@
 <?php
 
+use core\Request;
+
 // Níveis de log
 define('L_ERROR', 'ERROR');
 define('L_WARN', 'WARN');
@@ -11,7 +13,7 @@ define('L_UNKNOWN', 'UNKNOWN');
 
 /**
  * Grava em logs/AAAA-MM-DD.log, um arquivo por dia.
- * Formato: data [request-id] [NIVEL] [METODO /rota] [ip] arquivo:linha mensagem
+ * Formato: data [request-id] [NIVEL] [dominio] [METODO /rota] [ip] arquivo:linha mensagem
  */
 class SystemLog
 {
@@ -29,10 +31,16 @@ class SystemLog
         $line = date('Y-m-d H:i:s') . ' [' . self::requestId() . "] [$level]";
 
         if (PHP_SAPI === 'cli') {
-            $line .= ' [CLI]';
+            $line .= ' [CLI ' . (getenv('APP_HOST') ?: '-') . ']';
         } else {
             $route = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
-            $line .= sprintf(' [%s %s] [%s]', $_SERVER['REQUEST_METHOD'] ?? '-', $route, $_SERVER['REMOTE_ADDR'] ?? '-');
+            $line .= sprintf(
+                ' [%s] [%s %s] [%s]',
+                $_SERVER['HTTP_HOST'] ?? '-',
+                $_SERVER['REQUEST_METHOD'] ?? '-',
+                $route,
+                Request::ip() ?: '-'
+            );
         }
 
         if ($caller) {

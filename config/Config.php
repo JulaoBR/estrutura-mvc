@@ -5,7 +5,13 @@ namespace config;
 use RuntimeException;
 
 /**
- * Lê as variáveis do arquivo .env da raiz do projeto.
+ * Configuração por domínio: o mesmo código atende vários clientes.
+ * Cada domínio tem o seu arquivo em config/clients/<dominio>/.env
+ * (ex.: config/clients/sistema.cliente.com.br/.env).
+ *
+ * Na web o domínio vem do Host da requisição; no terminal, de APP_HOST:
+ *   APP_HOST=sistema.cliente.com.br php scripts/criar-usuario.php ...
+ *
  * Uso: Config::get('DB_HOST', '127.0.0.1')
  */
 class Config
@@ -16,16 +22,36 @@ class Config
     {
         if (self::$env === null) {
             self::$env = [];
-            self::$env = self::load(dirname(__DIR__) . '/.env');
+            self::$env = self::load(self::host());
         }
 
         return self::$env[$key] ?? $default;
     }
 
-    private static function load(string $file): array
+    /** Domínio do cliente atual, sem porta e em minúsculas. */
+    public static function host(): string
     {
+        $host = $_SERVER['HTTP_HOST'] ?? (getenv('APP_HOST') ?: '');
+        $host = strtolower(preg_replace('/:\d+$/', '', $host));
+
+        if ($host === '') {
+            throw new RuntimeException('Domínio não informado. No terminal, use APP_HOST=dominio.');
+        }
+
+        // O Host vem do cliente: só letras, números, ponto e hífen (bloqueia ../ e afins).
+        if (!preg_match('/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/', $host)) {
+            throw new RuntimeException("Domínio inválido: $host");
+        }
+
+        return $host;
+    }
+
+    private static function load(string $host): array
+    {
+        $file = __DIR__ . "/clients/$host/.env";
+
         if (!is_file($file)) {
-            throw new RuntimeException('Arquivo .env não encontrado. Copie .env.example para .env');
+            throw new RuntimeException("Sem configuração para o domínio '$host'. Crie config/clients/$host/.env a partir de config/.env.example");
         }
 
         $vars = [];

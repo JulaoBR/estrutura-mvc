@@ -13,7 +13,7 @@ O Apache serve os dois do mesmo lugar: o que começa com `/api` vai para o PHP e
 | Camada | Tecnologia |
 |---|---|
 | Backend | PHP 8.1+, PDO, sem framework |
-| Banco | SQLite para começar (sem servidor); MySQL/MariaDB ou PostgreSQL em produção (escolhido no `.env`) |
+| Banco | SQLite para começar (sem servidor); MySQL/MariaDB ou PostgreSQL em produção (escolhido no `.env` de cada domínio) |
 | Frontend | React 18, TypeScript, Vite, react-router, axios |
 | Estilo | CSS próprio com variáveis (sem biblioteca de UI) |
 | Servidor | Apache com `mod_rewrite` |
@@ -30,6 +30,7 @@ O Apache serve os dois do mesmo lugar: o que começa com `/api` vai para o PHP e
 - Respostas JSON padronizadas, com tratamento de erros centralizado (controllers sem try/catch).
 - Logs diários em arquivo, com id da requisição e mascaramento de senhas.
 - Tela de login e home com menu hambúrguer responsivo.
+- Vários clientes com o mesmo código: cada domínio tem o seu `.env` em `config/clients/<dominio>/`, com o seu próprio banco.
 
 ## Primeiros passos
 
@@ -37,20 +38,21 @@ O Apache serve os dois do mesmo lugar: o que começa com `/api` vai para o PHP e
 
 ### Começo rápido (sem banco)
 
-1. **Configuração e autoload.** O `.env` padrão já usa SQLite. Este projeto não tem dependências externas no composer.
+1. **Configuração do domínio e autoload.** O sistema escolhe a configuração pelo domínio acessado. Crie uma pasta com o nome do domínio (sem porta) e copie o modelo para ela. O modelo já usa SQLite. Este projeto não tem dependências externas no composer.
    ```bash
-   cp .env.example .env
+   mkdir -p config/clients/localhost
+   cp config/.env.example config/clients/localhost/.env
    composer install
    ```
-2. **Entre com `admin` / `admin`.** No primeiro acesso, o banco é criado sozinho em `database/sqlite/app.sqlite`, já com esse usuário. A pasta `database/sqlite/` precisa ter permissão de escrita para o servidor web.
+2. **Entre com `admin` / `admin`.** No primeiro acesso, o banco é criado sozinho em `database/sqlite/localhost.sqlite`, já com esse usuário. A pasta `database/sqlite/` precisa ter permissão de escrita para o servidor web.
 
 ### Usando MySQL/MariaDB ou PostgreSQL
 
-1. No `.env`, troque `DB_DRIVER` para `mysql` ou `pgsql` e preencha `DB_DATABASE`, `DB_HOST`, `DB_PORT`, `DB_USERNAME` e `DB_PASSWORD`.
+1. No `.env` do domínio, troque `DB_DRIVER` para `mysql` ou `pgsql` e preencha `DB_DATABASE`, `DB_HOST`, `DB_PORT`, `DB_USERNAME` e `DB_PASSWORD`.
 2. Execute o SQL do seu banco: `database/mysql/001_usuarios.sql` ou `database/pgsql/001_usuarios.sql`.
 3. Crie o primeiro usuário. O script pede a senha:
    ```bash
-   php scripts/criar-usuario.php admin "Administrador" admin@empresa.com
+   APP_HOST=sistema.cliente.com.br php scripts/criar-usuario.php admin "Administrador" admin@empresa.com
    ```
 
 ### Frontend
@@ -68,12 +70,28 @@ O Apache serve os dois do mesmo lugar: o que começa com `/api` vai para o PHP e
   ```
   O build gera `public/index.html` e `public/assets/` e não apaga o `index.php`. Ele é commitado, para que o servidor de produção não precise de Node.
 
+### Vários clientes (um domínio por cliente)
+
+Cada domínio que aponta para o sistema precisa da sua pasta:
+
+```
+config/clients/
+├── localhost/.env                   desenvolvimento
+├── sistema.clientea.com.br/.env     cliente A (banco A)
+└── sistema.clienteb.com.br/.env     cliente B (banco B)
+```
+
+- **Domínio sem pasta:** a API responde erro 500, e o log explica o motivo.
+- **No terminal:** informe o domínio com `APP_HOST=<dominio>`.
+
 **Subpasta ou raiz:** ajuste `VITE_BASE` em `frontend/.env`. Use `/` para publicar na raiz do domínio e `/nome-da-pasta/` para publicar em subpasta.
 
 ## Estrutura de pastas
 
 ```
-config/Config.php        lê o .env
+config/Config.php        lê o .env do domínio acessado
+config/.env.example      modelo de configuração
+config/clients/<dominio>/.env   configuração de cada cliente (fora do git)
 core/                    núcleo: Router, Request, Response, Session, Validator, HttpException
 core/database/           DB (conexão + SQL cru), QueryBuilder, Model
 core/middleware/         AuthMiddleware, CsrfMiddleware

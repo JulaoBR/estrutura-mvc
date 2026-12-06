@@ -7,7 +7,7 @@
 ## Formato
 
 ```
-2026-12-06 17:18:08 [0d155fbf] [ERROR] [POST /api/auth/login] [172.18.0.1] /caminho/DB.php:99 PDOException: Connection refused
+2026-12-06 17:18:08 [0d155fbf] [ERROR] [cliente.com.br] [POST /api/auth/login] [172.18.0.1] /caminho/DB.php:99 PDOException: Connection refused
 #0 /caminho/DB.php(66): core\database\DB::pdo()
 ...
 ```
@@ -16,7 +16,8 @@
 |---|---|
 | `[0d155fbf]` | id da requisição: todas as linhas do mesmo acesso têm o mesmo id |
 | `[ERROR]` | nível |
-| `[POST /api/...]` | método e rota (no terminal aparece `[CLI]`) |
+| `[cliente.com.br]` | domínio (cliente) da requisição |
+| `[POST /api/...]` | método e rota (no terminal aparece `[CLI dominio]`) |
 | `[172.18.0.1]` | IP do cliente |
 | `arquivo:linha` | onde o log foi gerado |
 

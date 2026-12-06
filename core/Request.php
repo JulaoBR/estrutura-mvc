@@ -2,6 +2,8 @@
 
 namespace core;
 
+use config\Config;
+
 class Request
 {
     /** Parâmetros da rota, ex.: /api/usuarios/{id} -> $request->params['id'] */
@@ -58,8 +60,30 @@ class Request
         return $_SERVER['HTTP_' . $key] ?? $_SERVER[$key] ?? null;
     }
 
-    public function ip(): string
+    /**
+     * IP real do cliente. Use sempre este método, nunca $_SERVER['REMOTE_ADDR'] direto.
+     *
+     * Atrás de proxy (nginx, balanceador, Cloudflare...) o REMOTE_ADDR é o IP do proxy e o do
+     * cliente vem no header X-Forwarded-For. Esse header pode ser forjado por qualquer um, então
+     * só é lido quando a requisição chega de um proxy listado em TRUSTED_PROXIES no .env.
+     */
+    public static function ip(): string
     {
-        return $_SERVER['REMOTE_ADDR'] ?? '';
+        $remote = $_SERVER['REMOTE_ADDR'] ?? '';
+        $forwarded = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? '';
+        $trusted = array_filter(array_map('trim', explode(',', (string) Config::get('TRUSTED_PROXIES', ''))));
+
+        if ($forwarded === '' || !in_array($remote, $trusted, true)) {
+            return $remote;
+        }
+
+        // Formato "cliente, proxy1, proxy2": o IP real é o último que não é um proxy confiável.
+        foreach (array_reverse(array_map('trim', explode(',', $forwarded))) as $ip) {
+            if (!in_array($ip, $trusted, true) && filter_var($ip, FILTER_VALIDATE_IP)) {
+                return $ip;
+            }
+        }
+
+        return $remote;
     }
 }

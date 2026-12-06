@@ -16,7 +16,7 @@ class AuthController
             'senha' => 'required|max:255',
         ]);
 
-        $usuario = AuthService::login($dados['login'], $dados['senha'], $request->ip());
+        $usuario = AuthService::login($dados['login'], $dados['senha'], Request::ip());
 
         Response::ok($usuario, 'Login realizado com sucesso.');
     }

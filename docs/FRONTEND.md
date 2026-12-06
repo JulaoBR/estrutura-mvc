@@ -30,7 +30,7 @@ npm run dev     # http://localhost:5173
 npm run build   # checa tipos (tsc) e gera public/index.html + public/assets/
 ```
 
-- **No dev**, o Vite repassa `/api` para `VITE_API_TARGET` e reescreve o path dos cookies para `/`. Assim a sessão funciona em `localhost:5173`.
+- **No dev**, o Vite repassa `/api` para `VITE_API_TARGET` e reescreve o path dos cookies para `/`. Assim a sessão funciona em `localhost:5173`. O Host `localhost` é mantido, então o PHP usa `config/clients/localhost/.env`.
 - **No build**, `VITE_BASE` define a subpasta de publicação: `/` na raiz do domínio, `/estrutura-mvc/` em subpasta. O `BrowserRouter` e o `api.ts` usam esse mesmo valor (`import.meta.env.BASE_URL`).
 
 ## Chamando a API

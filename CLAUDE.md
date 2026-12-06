@@ -17,8 +17,10 @@ Estrutura base de sistemas web: API PHP (JSON) em `/api/*` + SPA React (TS + Vit
 - Erros esperados: `throw new HttpException('mensagem', status, errors)`. O `ErrorHandling` converte em JSON.
 - Banco: **somente** via `core/database` (`Model`, `DB::table()`, `DB::select()`...). Nunca `new PDO` fora de `DB.php`. Nunca concatenar valores em SQL; sempre parâmetros.
 - O SQL precisa funcionar em SQLite, MySQL **e** PostgreSQL; quando não der, use `DB::driver()` e documente. Scripts de estrutura em `database/{sqlite,mysql,pgsql}/`.
-- Sem banco configurado: `DB_DRIVER=sqlite` cria `database/sqlite/app.sqlite` sozinho, com o usuário admin/admin.
+- Configuração por domínio: `config/clients/<dominio>/.env` (modelo em `config/.env.example`), lida por `Config::get()`. O domínio vem do Host; no terminal, de `APP_HOST`.
+- Sem banco configurado: `DB_DRIVER=sqlite` cria `database/sqlite/<dominio>.sqlite` sozinho, com o usuário admin/admin.
 - Rotas exigem login por padrão; rota pública passa `[]` explicitamente. Mutações sempre passam pelo CSRF.
+- IP do cliente: sempre `Request::ip()` (trata proxy via `TRUSTED_PROXIES`), nunca `$_SERVER['REMOTE_ADDR']`.
 - Logs: `sys_info()`, `sys_log()`, `sys_security()`, `log_exception()`. Nunca logar senha ou token.
 - Namespaces em minúsculas seguindo as pastas (`src\modules\auth\services`). Módulos em `src/modules/<modulo>/{controller,services,models}`, só com as pastas usadas.
 - Textos para o usuário em português.
@@ -35,7 +37,8 @@ Estrutura base de sistemas web: API PHP (JSON) em `/api/*` + SPA React (TS + Vit
 - PHP no ambiente dev: `docker exec -w /var/www/html/estrutura-mvc dev-php <comando>` (ex.: `composer install`, `php -l arquivo.php`).
 - API dev: `http://127.0.0.1:8083/estrutura-mvc/api/...`
 - Frontend: `cd frontend && npm run dev` (dev) / `npm run build` (gera `public/index.html` + `public/assets/`, commitados).
-- Novo usuário: `php scripts/criar-usuario.php <login> "<nome>" [email]`.
+- Novo usuário: `APP_HOST=<dominio> php scripts/criar-usuario.php <login> "<nome>" [email]`.
+- Testar a API com outro domínio: `curl -H 'Host: localhost' http://127.0.0.1:8083/estrutura-mvc/api/auth/me`.
 
 ## Documentação
 

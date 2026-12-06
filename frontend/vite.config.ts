@@ -12,11 +12,11 @@ export default defineConfig(({ command, mode }) => {
 
     server: {
       proxy: {
-        // Em dev, /api vai para o PHP (VITE_API_TARGET). Os cookies voltam com path "/"
+        // Em dev, /api vai para o PHP (VITE_API_TARGET). O Host do navegador (localhost) é mantido,
+        // então o PHP usa config/clients/localhost/.env. Os cookies voltam com path "/"
         // para o navegador enviá-los ao localhost:5173.
         '/api': {
           target: env.VITE_API_TARGET || 'http://127.0.0.1:8083/estrutura-mvc',
-          changeOrigin: true,
           cookiePathRewrite: '/',
         },
       },

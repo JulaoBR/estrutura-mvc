@@ -56,7 +56,7 @@ $request->input('nome');           // um campo
 $request->query('page', 1);        // query string
 $request->params['id'];            // parâmetro da rota
 $request->header('X-Algo');
-$request->ip();
+Request::ip();                     // IP real do cliente (considera proxy; ver docs/SEGURANCA.md)
 ```
 
 Valide antes de usar. O `Validator` devolve só os campos declarados e já sem espaços nas pontas:

@@ -1,4 +1,4 @@
-/.env
+/config/clients/*/.env
 /vendor/
 /logs/
 /frontend/node_modules/
