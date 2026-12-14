@@ -824,6 +824,10 @@ th[aria-sort] .grade-ordenar {
   color: var(--cor-texto);
 }
 
+.grade-tabela .grade-numero {
+  text-align: right;
+}
+
 .grade-vazio {
   text-align: center !important;
   color: var(--cor-texto-suave);

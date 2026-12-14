@@ -77,12 +77,8 @@ class ProdutoController
 {
     public function index(Request $request): void
     {
-        // Padrão de listagem: paginação, busca, filtros e ordenação (docs/API.md#listagens)
-        Response::ok(Listagem::consultar(Produto::query(), $request,
-            campos: ['nome' => 'texto', 'ativo' => 'booleano'],
-            busca: ['nome'],
-            ordem: 'nome',
-        ));
+        // Listagem padrão; colunas em config/grades/produtos.php (docs/API.md#listagens)
+        Response::ok(Listagem::consultar('produtos', Produto::query(), $request));
     }
 
     public function store(Request $request): void
@@ -113,27 +109,31 @@ O frontend segue os mesmos módulos do backend: cada módulo é uma pasta em `sr
 ```tsx
 import Grade from '../../components/Grade'
 
-type Produto = { id: number; nome: string; preco: string; ativo: number }
-
+// Colunas e filtros: config/grades/produtos.php (backend).
 export default function Produtos() {
   return (
     <>
       <h1>Produtos</h1>
-      <Grade<Produto>
-        url="/produtos"
-        ordemPadrao="nome"
-        colunas={[
-          { campo: 'nome', titulo: 'Nome', tipo: 'texto' },
-          { campo: 'preco', titulo: 'Preço', render: (p) => `R$ ${p.preco}` },
-          { campo: 'ativo', titulo: 'Ativo', tipo: 'booleano' },
-        ]}
-      />
+      <Grade url="/produtos" />
     </>
   )
 }
 ```
 
-As colunas com `tipo` são as mesmas de `campos` no `Listagem::consultar()` do backend. Ver [FRONTEND.md](FRONTEND.md#grade-listagens).
+E as colunas, em `config/grades/produtos.php`:
+
+```php
+return [
+    'ordem' => 'nome',
+    'colunas' => [
+        ['campo' => 'nome', 'titulo' => 'Nome', 'tipo' => 'texto', 'busca' => true],
+        ['campo' => 'preco', 'titulo' => 'Preço', 'tipo' => 'decimal', 'casas' => 2],
+        ['campo' => 'ativo', 'titulo' => 'Ativo', 'tipo' => 'booleano'],
+    ],
+];
+```
+
+Ver [API.md](API.md#listagens) (chaves das colunas e tipos) e [FRONTEND.md](FRONTEND.md#grade-listagens).
 
 Depois, registre a tela:
 

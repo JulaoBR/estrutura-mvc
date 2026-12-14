@@ -2,22 +2,24 @@
 
 namespace core;
 
+use config\Config;
 use core\database\QueryBuilder;
 use DateTime;
+use RuntimeException;
 
 /**
- * Padrão de toda listagem: paginação, pesquisa simples, condições (pesquisa avançada) e ordenação,
- * lidos da query string e validados contra a lista de campos da tela. Ver docs/API.md#listagens.
+ * Padrão de toda listagem. As colunas vêm de config/grades/<nome>.php (ou do cliente, em
+ * config/clients/<dominio>/grades/<nome>.php); o controller só informa a consulta base e as
+ * opções das colunas do tipo 'lista'. Ver docs/API.md#listagens.
  *
- * Response::ok(Listagem::consultar(Usuario::query(), $request,
- *     campos: ['nome' => 'texto', 'ativo' => 'booleano', 'criado_em' => 'data'],
- *     busca: ['nome', 'login'],
- *     ordem: 'nome',
+ * Response::ok(Listagem::consultar('usuarios', Usuario::query(), $request,
+ *     opcoes: ['perfil_id' => fn () => DB::select('SELECT id AS valor, nome AS rotulo FROM perfis ORDER BY nome')],
  * ));
  *
  * Query string: pagina, porPagina (até 2000), busca, ordem ('nome' ou '-nome'),
- * filtros (JSON: [{"campo":"nome","op":"contem","valor":"ana"}], combinados com E).
- * A tabela precisa ter a coluna id (desempate da ordenação, para a paginação ser estável).
+ * filtros (JSON: [{"campo":"nome","op":"contem","valor":"ana"}], combinados com E)
+ * e definicao=1 (primeira carga da tela: devolve também a definição da grade e as opções).
+ * A tabela precisa ter a coluna id (sai sempre, e desempata a ordenação).
  */
 class Listagem
 {
@@ -25,48 +27,164 @@ class Listagem
     private const MAX_BUSCA = 100;
     private const MAX_FILTROS = 10;
 
-    /** Operadores aceitos em cada tipo de campo. */
+    /** Operadores aceitos em cada tipo de coluna (os mesmos de FiltroAvancado.tsx). */
     private const OPERADORES = [
         'texto' => ['contem', 'nao_contem', 'igual', 'diferente', 'comeca'],
+        'decimal' => ['igual', 'diferente', 'maior', 'menor', 'entre'],
         'data' => ['igual', 'apartir', 'ate', 'entre'],
+        'datetime' => ['igual', 'apartir', 'ate', 'entre'],
         'booleano' => ['igual'],
         'lista' => ['igual', 'diferente'],
     ];
 
+    /** Chaves de cada coluna no arquivo da grade, com o valor padrão das opcionais. */
+    private const PADRAO_COLUNA = ['filtro' => true, 'ordenar' => true, 'busca' => false];
+
     /**
-     * @param array<string, string> $campos campo => tipo (texto, data, booleano, lista); só eles filtram e ordenam
-     * @param string[] $busca colunas da pesquisa simples ("contém" em qualquer uma)
-     * @param string $ordem ordem padrão, ex.: 'nome' ou '-criado_em'
+     * @param string $grade nome do arquivo em config/grades/ (sem .php)
+     * @param array<string, callable> $opcoes campo => função que devolve [['valor' => .., 'rotulo' => ..]];
+     *        obrigatória para cada coluna 'lista'; só roda quando a definição é pedida
      */
-    public static function consultar(QueryBuilder $query, Request $request, array $campos, array $busca, string $ordem): array
+    public static function consultar(string $grade, QueryBuilder $query, Request $request, array $opcoes = []): array
     {
+        $definicao = self::definicao($grade);
+        $colunas = array_column($definicao['colunas'], null, 'campo');
+
+        foreach ($colunas as $campo => $coluna) {
+            if ($coluna['tipo'] === 'lista' && !isset($opcoes[$campo])) {
+                throw new RuntimeException("Grade '$grade': a coluna '$campo' é do tipo lista e o controller não informou opcoes['$campo'].");
+            }
+        }
+
+        $query->select(...array_unique(['id', ...array_keys($colunas)]));
+
         $pagina = self::inteiro($request, 'pagina', 1, PHP_INT_MAX, 1);
         $porPagina = self::inteiro($request, 'porPagina', 1, QueryBuilder::MAX_POR_PAGINA, self::POR_PAGINA);
 
         $texto = trim(self::texto($request, 'busca'));
+        $busca = array_keys(array_filter($colunas, fn ($c) => $c['busca']));
         if (mb_strlen($texto) > self::MAX_BUSCA) {
             self::erro('busca', 'Máximo de ' . self::MAX_BUSCA . ' caracteres.');
+        }
+        if ($texto !== '' && !$busca) {
+            self::erro('busca', 'Esta listagem não tem pesquisa simples.');
         }
         if ($texto !== '') {
             $query->whereAny($busca, 'LIKE', '%' . QueryBuilder::escaparLike($texto) . '%');
         }
 
-        foreach (self::filtros(self::texto($request, 'filtros'), $campos) as $filtro) {
-            self::aplicar($query, $filtro, $campos[$filtro['campo']]);
+        $filtraveis = array_column(array_filter($colunas, fn ($c) => $c['filtro']), 'tipo', 'campo');
+        foreach (self::filtros(self::texto($request, 'filtros'), $filtraveis) as $filtro) {
+            self::aplicar($query, $filtro, $filtraveis[$filtro['campo']]);
         }
 
-        $ordem = self::texto($request, 'ordem') ?: $ordem;
+        $ordem = self::texto($request, 'ordem') ?: $definicao['ordem'];
         $campo = ltrim($ordem, '-');
-        if (!isset($campos[$campo])) {
+        if (!($colunas[$campo]['ordenar'] ?? false)) {
             self::erro('ordem', 'Ordenação inválida.');
         }
-        $query->orderBy($campo, str_starts_with($ordem, '-') ? 'DESC' : 'ASC')->orderBy('id');
+        $query->orderBy($campo, str_starts_with($ordem, '-') ? 'DESC' : 'ASC', nullsLast: true)->orderBy('id');
 
-        return $query->paginate($pagina, $porPagina);
+        $resultado = $query->paginate($pagina, $porPagina);
+
+        if (self::texto($request, 'definicao') !== '1') {
+            return $resultado;
+        }
+
+        foreach ($definicao['colunas'] as &$coluna) {
+            if ($coluna['tipo'] === 'lista') {
+                $coluna['opcoes'] = array_map(
+                    fn ($o) => ['valor' => (string) $o['valor'], 'rotulo' => (string) $o['rotulo']],
+                    $opcoes[$coluna['campo']](),
+                );
+            }
+        }
+
+        return ['definicao' => $definicao] + $resultado;
+    }
+
+    /** Lê e valida config/grades/<nome>.php. Erro no arquivo vira exceção com a posição (vai para o log). */
+    private static function definicao(string $grade): array
+    {
+        if (!preg_match('/^[a-z0-9_-]+$/', $grade)) {
+            throw new RuntimeException("Nome de grade inválido: $grade");
+        }
+
+        $arquivo = Config::arquivo("grades/$grade.php");
+        if (!is_file($arquivo)) {
+            throw new RuntimeException("Grade '$grade' não encontrada: crie config/grades/$grade.php.");
+        }
+
+        $definicao = require $arquivo;
+        $erro = fn (string $onde, string $msg) => new RuntimeException("Grade inválida em $arquivo, $onde: $msg");
+
+        if (!is_array($definicao) || array_diff(array_keys($definicao), ['ordem', 'colunas'])) {
+            throw $erro('raiz', "o arquivo precisa retornar ['ordem' => ..., 'colunas' => [...]].");
+        }
+        if (!is_array($definicao['colunas'] ?? null) || !array_is_list($definicao['colunas']) || !$definicao['colunas']) {
+            throw $erro('colunas', 'precisa ser uma lista com pelo menos uma coluna.');
+        }
+
+        $colunas = [];
+        foreach ($definicao['colunas'] as $i => $c) {
+            $onde = "colunas[$i]";
+            if (!is_array($c)) {
+                throw $erro($onde, 'cada coluna precisa ser um array.');
+            }
+
+            $desconhecidas = array_diff(array_keys($c), ['campo', 'titulo', 'tipo', 'filtro', 'ordenar', 'busca', 'casas', 'rotulos']);
+            if ($desconhecidas) {
+                throw $erro($onde, 'chave desconhecida: ' . implode(', ', $desconhecidas) . '.');
+            }
+            if (!is_string($c['campo'] ?? null) || !preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/', $c['campo'])) {
+                throw $erro($onde, "'campo' é obrigatório e precisa ser o nome de uma coluna.");
+            }
+            if (isset($colunas[$c['campo']])) {
+                throw $erro($onde, "campo '{$c['campo']}' repetido.");
+            }
+            if (!is_string($c['titulo'] ?? null) || trim($c['titulo']) === '') {
+                throw $erro($onde, "'titulo' é obrigatório.");
+            }
+            if (!isset(self::OPERADORES[$c['tipo'] ?? ''])) {
+                throw $erro($onde, "tipo desconhecido '" . ($c['tipo'] ?? '') . "'. Use: " . implode(', ', array_keys(self::OPERADORES)) . '.');
+            }
+            foreach (array_keys(self::PADRAO_COLUNA) as $chave) {
+                if (isset($c[$chave]) && !is_bool($c[$chave])) {
+                    throw $erro($onde, "'$chave' precisa ser true ou false.");
+                }
+            }
+            if (!empty($c['busca']) && $c['tipo'] !== 'texto') {
+                throw $erro($onde, "'busca' só vale para o tipo texto.");
+            }
+            if (isset($c['casas']) && ($c['tipo'] !== 'decimal' || !is_int($c['casas']) || $c['casas'] < 0 || $c['casas'] > 6)) {
+                throw $erro($onde, "'casas' só vale para o tipo decimal, de 0 a 6.");
+            }
+            $rotulosOk = is_array($c['rotulos'] ?? null) && array_is_list($c['rotulos']) && count($c['rotulos']) === 2
+                && is_string($c['rotulos'][0]) && is_string($c['rotulos'][1]);
+            if (isset($c['rotulos']) && ($c['tipo'] !== 'booleano' || !$rotulosOk)) {
+                throw $erro($onde, "'rotulos' só vale para o tipo booleano: ['Sim', 'Não'].");
+            }
+
+            $c += self::PADRAO_COLUNA;
+            if ($c['tipo'] === 'decimal') {
+                $c += ['casas' => 2];
+            }
+            if ($c['tipo'] === 'booleano') {
+                $c += ['rotulos' => ['Sim', 'Não']];
+            }
+            $colunas[$c['campo']] = $c;
+        }
+
+        $ordem = $definicao['ordem'] ?? null;
+        if (!is_string($ordem) || !($colunas[ltrim($ordem, '-')]['ordenar'] ?? false)) {
+            throw $erro('ordem', "'ordem' precisa ser uma coluna ordenável, ex.: 'nome' ou '-nome'.");
+        }
+
+        return ['ordem' => $ordem, 'colunas' => array_values($colunas)];
     }
 
     /** Lê e valida o JSON de condições. Cada uma sai como ['campo', 'op', 'valor', 'valor2']. */
-    private static function filtros(string $json, array $campos): array
+    private static function filtros(string $json, array $tipos): array
     {
         if ($json === '') {
             return [];
@@ -87,10 +205,10 @@ class Listagem
             $valor = $filtro['valor'] ?? '';
             $valor2 = $filtro['valor2'] ?? '';
 
-            if (!is_string($campo) || !isset($campos[$campo])) {
+            if (!is_string($campo) || !isset($tipos[$campo])) {
                 self::erro('filtros', "Condição $n: campo inválido.");
             }
-            if (!in_array($op, self::OPERADORES[$campos[$campo]], true)) {
+            if (!in_array($op, self::OPERADORES[$tipos[$campo]], true)) {
                 self::erro('filtros', "Condição $n: operador inválido.");
             }
             if (!is_scalar($valor) || !is_scalar($valor2)) {
@@ -101,7 +219,7 @@ class Listagem
             if ($filtro['valor'] === '' || ($op === 'entre' && $filtro['valor2'] === '')) {
                 self::erro('filtros', "Condição $n: informe o valor.");
             }
-            if (mb_strlen($filtro['valor']) > self::MAX_BUSCA) {
+            if (mb_strlen($filtro['valor']) > self::MAX_BUSCA || mb_strlen($filtro['valor2']) > self::MAX_BUSCA) {
                 self::erro('filtros', "Condição $n: máximo de " . self::MAX_BUSCA . ' caracteres.');
             }
         }
@@ -111,41 +229,66 @@ class Listagem
 
     private static function aplicar(QueryBuilder $query, array $f, string $tipo): void
     {
-        ['campo' => $c, 'op' => $op, 'valor' => $v] = $f;
+        ['campo' => $c, 'op' => $op, 'valor' => $v, 'valor2' => $v2] = $f;
 
-        if ($tipo === 'texto') {
-            $like = QueryBuilder::escaparLike($v);
-            match ($op) {
-                'contem' => $query->where($c, 'LIKE', "%$like%"),
-                'nao_contem' => $query->whereNullOr($c, 'NOT LIKE', "%$like%"),
-                'igual' => $query->where($c, 'LIKE', $like),           // LIKE sem curinga: igual sem diferenciar maiúsculas
-                'diferente' => $query->whereNullOr($c, 'NOT LIKE', $like),
-                'comeca' => $query->where($c, 'LIKE', "$like%"),
-            };
-            return;
+        switch ($tipo) {
+            case 'texto':
+                $like = QueryBuilder::escaparLike($v);
+                match ($op) {
+                    'contem' => $query->where($c, 'LIKE', "%$like%"),
+                    'nao_contem' => $query->whereNullOr($c, 'NOT LIKE', "%$like%"),
+                    'igual' => $query->where($c, 'LIKE', $like),           // LIKE sem curinga: igual sem diferenciar maiúsculas
+                    'diferente' => $query->whereNullOr($c, 'NOT LIKE', $like),
+                    'comeca' => $query->where($c, 'LIKE', "$like%"),
+                };
+                return;
+
+            case 'decimal':
+                foreach ($op === 'entre' ? [$v, $v2] : [$v] as $numero) {
+                    if (!is_numeric($numero)) {
+                        self::erro('filtros', "Número inválido: $numero. Use ponto como separador decimal.");
+                    }
+                }
+                if ($op === 'entre' && (float) $v2 < (float) $v) {
+                    self::erro('filtros', 'O valor final é menor que o inicial.');
+                }
+                match ($op) {
+                    'igual' => $query->where($c, '=', $v),
+                    'diferente' => $query->whereNullOr($c, '<>', $v),
+                    'maior' => $query->where($c, '>', $v),
+                    'menor' => $query->where($c, '<', $v),
+                    'entre' => $query->where($c, '>=', $v)->where($c, '<=', $v2),
+                };
+                return;
+
+            case 'data':
+            case 'datetime':
+                $de = self::data($v);
+                $ate = $op === 'entre' ? self::data($v2) : $de;
+                if ($ate < $de) {
+                    self::erro('filtros', 'A data final é anterior à inicial.');
+                }
+                // datetime: o dia inteiro, de 00:00:00 a 23:59:59
+                [$inicio, $fim] = $tipo === 'datetime' ? [' 00:00:00', ' 23:59:59'] : ['', ''];
+                if ($op !== 'ate') {
+                    $query->where($c, '>=', $de . $inicio);
+                }
+                if ($op !== 'apartir') {
+                    $query->where($c, '<=', $ate . $fim);
+                }
+                return;
+
+            case 'booleano':
+                if (!in_array($v, ['1', '0'], true)) {
+                    self::erro('filtros', 'Use 1 (sim) ou 0 (não).');
+                }
+                $query->where($c, $v);
+                return;
+
+            case 'lista':
+                $op === 'diferente' ? $query->whereNullOr($c, '<>', $v) : $query->where($c, $v);
+                return;
         }
-
-        if ($tipo === 'data') {
-            $de = self::data($v);
-            $ate = $op === 'entre' ? self::data($f['valor2']) : $de;
-            if ($ate < $de) {
-                self::erro('filtros', 'A data final é anterior à inicial.');
-            }
-            if ($op !== 'ate') {
-                $query->where($c, '>=', "$de 00:00:00");
-            }
-            if ($op !== 'apartir') {
-                $query->where($c, '<=', "$ate 23:59:59");
-            }
-            return;
-        }
-
-        if ($tipo === 'booleano' && !in_array($v, ['1', '0'], true)) {
-            self::erro('filtros', 'Use 1 (sim) ou 0 (não).');
-        }
-
-        // booleano e lista
-        $op === 'diferente' ? $query->whereNullOr($c, '<>', $v) : $query->where($c, $v);
     }
 
     /** Valida AAAA-MM-DD e devolve a mesma data. */

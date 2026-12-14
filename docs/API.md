@@ -93,45 +93,94 @@ Toda resposta é JSON (`Content-Type: application/json; charset=utf-8`).
 
 ## Listagens
 
-Toda tela de listagem usa o mesmo padrão: `Listagem::consultar()` (`core/Listagem.php`) no backend e o componente `<Grade>` no frontend ([FRONTEND.md](FRONTEND.md#grade-listagens)). Não crie paginação, busca ou ordenação própria.
+Toda tela de listagem segue o mesmo padrão, em três partes. Não crie paginação, busca ou ordenação própria.
+
+1. **Colunas:** em `config/grades/<nome>.php`.
+2. **Backend:** `Listagem::consultar()` (`core/Listagem.php`) no controller.
+3. **Frontend:** `<Grade url="..." />` ([FRONTEND.md](FRONTEND.md#grade-listagens)).
+
+### Arquivo da grade: `config/grades/<nome>.php`
+
+```php
+return [
+    'ordem' => 'nome',   // ordem padrão; '-nome' = decrescente
+    'colunas' => [
+        ['campo' => 'nome',      'titulo' => 'Nome',      'tipo' => 'texto', 'busca' => true],
+        ['campo' => 'perfil_id', 'titulo' => 'Perfil',    'tipo' => 'lista', 'ordenar' => false],
+        ['campo' => 'ativo',     'titulo' => 'Situação',  'tipo' => 'booleano', 'rotulos' => ['Ativo', 'Inativo']],
+        ['campo' => 'criado_em', 'titulo' => 'Criado em', 'tipo' => 'datetime'],
+    ],
+];
+```
+
+| Chave | Obrigatória | Padrão | Para quê |
+|---|---|---|---|
+| `campo` | sim | | coluna do banco |
+| `titulo` | sim | | título no cabeçalho |
+| `tipo` | sim | | `texto`, `decimal`, `data` (DATE), `datetime`, `booleano` ou `lista` |
+| `filtro` | não | `true` | `false` deixa a coluna só para visualização (fora dos filtros) |
+| `ordenar` | não | `true` | permite ordenar pela coluna |
+| `busca` | não | `false` | coluna entra na pesquisa simples; só no tipo `texto` |
+| `casas` | não | 2 | casas decimais do tipo `decimal` (0 a 6) |
+| `rotulos` | não | `['Sim', 'Não']` | rótulos do tipo `booleano` |
+
+- **Lista branca:** o `SELECT` traz só o `id` e as colunas do arquivo. Uma coluna que não está ali, como `senha_hash`, nunca sai na resposta, e filtro e ordenação também só aceitam essas colunas.
+- **Por cliente:** `config/clients/<dominio>/grades/<nome>.php`, se existir, substitui o arquivo padrão. Serve, por exemplo, para esconder colunas de um cliente.
+- **Validação:** erro no arquivo (tipo desconhecido, chave a mais, `busca` em coluna que não é texto...) vira 500, e o log aponta a posição, ex.: `Grade inválida em .../grades/usuarios.php, colunas[3]: tipo desconhecido 'numero'.`
+- A tabela precisa ter `id`: ele sai sempre e desempata a ordenação, para a paginação ficar estável.
+
+### Controller
 
 ```php
 public function index(Request $request): void
 {
-    Response::ok(Listagem::consultar(Usuario::query(), $request,
-        campos: ['nome' => 'texto', 'perfil_id' => 'lista', 'ativo' => 'booleano', 'criado_em' => 'data'],
-        busca: ['nome', 'login', 'email'],   // colunas da pesquisa simples
-        ordem: 'nome',                       // ordem padrão ('-nome' = decrescente)
-    ));
+    Response::ok(Listagem::consultar('usuarios', Usuario::query(), $request, opcoes: [
+        'perfil_id' => fn () => DB::select('SELECT id AS valor, nome AS rotulo FROM perfis ORDER BY nome'),
+    ]));
 }
 ```
 
-- `campos` é a **lista branca**: só esses campos podem ser filtrados e ordenados. Nunca coloque ali colunas sensíveis (`senha_hash`).
-- A tabela precisa ter `id`, que é usado para desempatar a ordenação e deixar a paginação estável.
+- O controller informa só a consulta base e as `opcoes` de cada coluna do tipo `lista`: uma função que devolve `[['valor' => .., 'rotulo' => ..]]`. Uma coluna `lista` sem opções é erro de programação (500).
+- As opções só são consultadas quando a tela pede a definição.
+- Para restringir os registros (ex.: só os do usuário), aplique o `where` na consulta base: `Pedido::where('usuario_id', $id)`.
 - Sem regra de negócio, o controller chama o `Listagem` direto, sem service.
 
-**Parâmetros (query string):**
+### Requisição e resposta
 
 | Parâmetro | Exemplo | Regra |
 |---|---|---|
+| `definicao` | `1` | primeira carga da tela: a resposta traz também a `definicao` |
 | `pagina` | `2` | a partir de 1 |
 | `porPagina` | `50` | 1 a 2000; padrão 20 |
-| `busca` | `ana` | "contém" em qualquer coluna de `busca`; até 100 caracteres |
-| `ordem` | `nome`, `-criado_em` | um campo de `campos`; `-` = decrescente |
-| `filtros` | `[{"campo":"ativo","op":"igual","valor":"1"}]` | JSON, até 10 condições, combinadas com E |
+| `busca` | `ana` | "contém" em qualquer coluna com `busca`; até 100 caracteres |
+| `ordem` | `nome`, `-criado_em` | uma coluna com `ordenar`; `-` = decrescente. Vazios ficam sempre no fim |
+| `filtros` | `[{"campo":"ativo","op":"igual","valor":"1"}]` | JSON, até 10 condições, combinadas com E; só colunas com `filtro` |
 
-**Operadores por tipo:**
+```json
+{ "success": true, "data": {
+    "definicao": { "ordem": "nome", "colunas": [ { "campo": "perfil_id", "titulo": "Perfil", "tipo": "lista",
+                   "filtro": true, "ordenar": false, "busca": false,
+                   "opcoes": [ { "valor": "1", "rotulo": "Administrador" } ] } ] },
+    "items": [ ... ], "total": 42, "page": 1, "perPage": 20 } }
+```
+
+Ao abrir a tela, há **uma única requisição** (`definicao=1`) com a definição, as opções e a primeira página. Depois, paginar, filtrar e ordenar trazem só `items`, `total`, `page` e `perPage`.
+
+### Operadores por tipo
 
 | Tipo | Operadores | Valor |
 |---|---|---|
 | `texto` | `contem`, `nao_contem`, `igual`, `diferente`, `comeca` | texto, até 100 caracteres; sem diferenciar maiúsculas |
-| `data` | `igual` (o dia inteiro), `apartir`, `ate`, `entre` | `AAAA-MM-DD`; `entre` usa `valor` e `valor2` |
+| `decimal` | `igual`, `diferente`, `maior`, `menor`, `entre` | número com ponto, ex.: `10.5`; `entre` inclui os extremos |
+| `data` | `igual`, `apartir`, `ate`, `entre` | `AAAA-MM-DD` |
+| `datetime` | `igual` (o dia inteiro), `apartir`, `ate`, `entre` | `AAAA-MM-DD` |
 | `booleano` | `igual` | `1` ou `0` |
 | `lista` | `igual`, `diferente` | o valor da opção, ex.: id do perfil |
 
+- `entre` usa `valor` e `valor2`.
 - `nao_contem` e `diferente` também trazem as linhas em que o campo está vazio (NULL).
-- Parâmetro inválido (campo fora da lista, operador de outro tipo, data inválida, `porPagina` acima de 2000...) responde **422** com a mensagem, ex.: `Verifique a consulta: condição 1: campo inválido.`
-- Um tipo novo (ex.: número) entra em `Listagem::OPERADORES` e em `OPERADORES` de `FiltroAvancado.tsx` quando a primeira tela precisar.
+- Parâmetro inválido responde **422** com a mensagem. Exemplos: coluna fora da grade ou com `filtro: false`, operador de outro tipo, data ou número inválido, `porPagina` acima de 2000. Uma das mensagens: `Verifique a consulta: condição 1: campo inválido.`
+- **Tipo novo:** entra em `Listagem::OPERADORES`, em `OPERADORES` de `FiltroAvancado.tsx` e em `formatar()` de `Grade.tsx`.
 
 ## Status HTTP
 
@@ -174,5 +223,4 @@ Use try/catch só quando for **tratar** o erro de verdade, por exemplo tentar ou
 | POST | `/api/auth/redefinir-senha` | pública | `{ token, senha }` → troca a senha (mínimo 8 caracteres) |
 | GET | `/api/menu` | logado | menu lateral (`config/menu.php` ou o do cliente), só com os itens que o usuário pode ver |
 | GET | `/api/home` | logado | dados da tela inicial |
-| GET | `/api/usuarios` | `usuarios` | listagem de usuários ([Listagens](#listagens)) |
-| GET | `/api/usuarios/perfis` | `usuarios` | `[{ id, nome }]` dos perfis, para o filtro e a coluna Perfil |
+| GET | `/api/usuarios` | `usuarios` | listagem de usuários ([Listagens](#listagens), grade `config/grades/usuarios.php`) |

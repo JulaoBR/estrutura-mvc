@@ -76,8 +76,11 @@ Estes itens destravam os das fases seguintes.
 
 #### [x] 3a. Listagem padrão + consulta de usuários
 
-- `core/Listagem.php` + `components/Grade.tsx` e `FiltroAvancado.tsx`: pesquisa simples, montador de condições, ordenação, de 20 a 2000 linhas por página, estado na URL. Ver [API.md](API.md#listagens) e [FRONTEND.md](FRONTEND.md#grade-listagens).
-- `GET /api/usuarios` e `/api/usuarios/perfis`, com `permissao:usuarios`; tela `/usuarios` no grupo "Administração" do menu.
+- Colunas em `config/grades/<nome>.php`, que um cliente pode substituir. Cada coluna tem tipo (texto, decimal, data, datetime, booleano, lista) e marcas de filtro, ordenação e busca.
+- `core/Listagem.php` no backend; `components/Grade.tsx` e `FiltroAvancado.tsx` no frontend.
+- A grade tem pesquisa simples, montador de condições, ordenação e de 20 a 2000 linhas por página.
+- Ao abrir a tela, uma única requisição traz a definição, as opções e os dados. Ver [API.md](API.md#listagens) e [FRONTEND.md](FRONTEND.md#grade-listagens).
+- `GET /api/usuarios` com `permissao:usuarios`; tela `/usuarios` no grupo "Administração" do menu.
 
 #### [ ] 3b. Cadastro
 
@@ -94,7 +97,20 @@ Estes itens destravam os das fases seguintes.
 - Junto com esta etapa, porque ela precisa, entram:
   - `put` e `del` em `frontend/src/api.ts`;
   - hook `usePermissao('usuarios')`, para esconder botões (lê `usuario.permissoes` do `useAuth()`; `*` = tudo);
-  - uma coluna de ações na `<Grade>` (botões por linha);
+  - **botões por linha na `<Grade>`**, definidos no controller e enviados na `definicao`:
+
+    ```php
+    Listagem::consultar('usuarios', Usuario::query(), $request, opcoes: [...], acoes: [
+        ['acao' => 'editar', 'rotulo' => 'Editar', 'permissao' => 'usuarios'],
+        ['acao' => 'desativar', 'rotulo' => 'Desativar', 'api' => 'PUT /usuarios/{id}/desativar',
+         'confirmar' => 'Desativar {nome}?', 'se' => ['ativo' => 1]],
+    ]);
+    ```
+
+    - O backend remove os botões cuja `permissao` o usuário não tem.
+    - Um botão com `api` é executado pela própria `<Grade>`: confirmação, chamada ajax e recarga da página atual.
+    - Um botão sem `api` chama `onAcao(acao, linha)` da tela (abrir modal, navegar).
+    - `se` mostra o botão só nas linhas em que o campo tem aquele valor.
   - componentes reutilizáveis em `frontend/src/components/`:
     - **Modal**;
     - **Confirmar** ("Deseja desativar?");

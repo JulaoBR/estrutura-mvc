@@ -33,7 +33,7 @@ Estrutura base de sistemas web: API PHP (JSON) em `/api/*` + SPA React (TS + Vit
 - Erro para o usuário: `mensagemErro(erro)`.
 - Estado de login: `useAuth()`. Estilo: classes em `styles.css` usando as variáveis CSS; sem biblioteca de UI.
 - Telas organizadas por módulo, como no backend: `src/modules/<modulo>/` (ex.: `modules/auth/Login.tsx`). Compartilhado entre módulos fica em `src/components/`.
-- Listagem: sempre `Listagem::consultar()` no backend + `<Grade>` (`components/Grade.tsx`) no frontend; não crie paginação/busca/ordenação próprias.
+- Listagem: colunas em `config/grades/<nome>.php` + `Listagem::consultar('<nome>', ...)` no controller + `<Grade url>` no frontend; não crie paginação/busca/ordenação próprias.
 - Nova tela: arquivo no módulo, rota em `App.tsx`, item no menu em `config/menu.php` (backend; o frontend só renderiza o que vem de `GET /api/menu`).
 
 ## Comandos

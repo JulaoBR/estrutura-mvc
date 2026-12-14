@@ -100,9 +100,13 @@ class QueryBuilder
         return $this;
     }
 
-    public function orderBy(string $column, string $direction = 'ASC'): self
+    /** $nullsLast: vazios sempre no fim, nos três bancos (cada um tem a sua regra para NULL). */
+    public function orderBy(string $column, string $direction = 'ASC', bool $nullsLast = false): self
     {
         $direction = strtoupper($direction) === 'DESC' ? 'DESC' : 'ASC';
+        if ($nullsLast) {
+            $this->orders[] = '(' . $this->quote($column) . ' IS NULL)';
+        }
         $this->orders[] = $this->quote($column) . " $direction";
 
         return $this;

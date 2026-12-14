@@ -46,6 +46,18 @@ class Config
         return $host;
     }
 
+    /**
+     * Caminho de um arquivo de configuração, com substituição por cliente:
+     * config/clients/<dominio>/<relativo> se existir; senão, config/<relativo>.
+     * Ex.: Config::arquivo('menu.php'), Config::arquivo('grades/usuarios.php').
+     */
+    public static function arquivo(string $relativo): string
+    {
+        $doCliente = __DIR__ . '/clients/' . self::host() . "/$relativo";
+
+        return is_file($doCliente) ? $doCliente : __DIR__ . "/$relativo";
+    }
+
     private static function load(string $host): array
     {
         $file = __DIR__ . "/clients/$host/.env";

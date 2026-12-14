@@ -18,12 +18,7 @@ class MenuService
 
     public static function menu(): array
     {
-        $raiz = dirname(__DIR__, 4) . '/config';
-        $arquivo = "$raiz/clients/" . Config::host() . '/menu.php';
-        if (!is_file($arquivo)) {
-            $arquivo = "$raiz/menu.php";
-        }
-
+        $arquivo = Config::arquivo('menu.php');
         $menu = require $arquivo;
         if (!is_array($menu) || !array_is_list($menu)) {
             throw new RuntimeException("Menu inválido em $arquivo: o arquivo precisa retornar uma lista de itens.");

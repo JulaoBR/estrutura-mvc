@@ -72,6 +72,8 @@ Um módulo simples pode ir do controller direto ao model, sem service. **Crie o 
   - **Mesmo código, vários clientes:** cada domínio aponta para o seu banco. Com SQLite, cada domínio tem o seu arquivo.
   - **Domínio sem pasta:** a API responde 500, e o log explica o motivo.
 - **Menu:** `config/menu.php`, ou `config/clients/<dominio>/menu.php` para um cliente com menu próprio. Ver [FRONTEND.md](FRONTEND.md#itens-do-menu-configmenuphp).
+- **Grades (listagens):** `config/grades/<nome>.php`, ou `config/clients/<dominio>/grades/<nome>.php` para um cliente com colunas próprias. Ver [API.md](API.md#listagens).
+- Arquivos que um cliente pode substituir são lidos por `Config::arquivo('menu.php')`: o do cliente, se existir, ou o padrão.
 - **Frontend:** `frontend/.env`, com as variáveis `VITE_*`. São públicas: tudo nesse arquivo vai para o navegador.
 
 ## Decisões

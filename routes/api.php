@@ -28,4 +28,3 @@ $router->get('/api/home', [HomeController::class, 'index']);
 
 // Usuários
 $router->get('/api/usuarios', [UsuarioController::class, 'index'], ['auth', 'permissao:usuarios']);
-$router->get('/api/usuarios/perfis', [UsuarioController::class, 'perfis'], ['auth', 'permissao:usuarios']);

@@ -10,25 +10,11 @@ use src\modules\auth\models\Usuario;
 
 class UsuarioController
 {
+    /** Listagem: colunas em config/grades/usuarios.php. */
     public function index(Request $request): void
     {
-        Response::ok(Listagem::consultar(Usuario::query(), $request,
-            campos: [
-                'nome' => 'texto',
-                'login' => 'texto',
-                'email' => 'texto',
-                'perfil_id' => 'lista',
-                'ativo' => 'booleano',
-                'criado_em' => 'data',
-            ],
-            busca: ['nome', 'login', 'email'],
-            ordem: 'nome',
-        ));
-    }
-
-    /** Perfis para o filtro e a coluna "Perfil" da listagem. */
-    public function perfis(): void
-    {
-        Response::ok(DB::table('perfis')->select('id', 'nome')->orderBy('nome')->get());
+        Response::ok(Listagem::consultar('usuarios', Usuario::query(), $request, opcoes: [
+            'perfil_id' => fn () => DB::select('SELECT id AS valor, nome AS rotulo FROM perfis ORDER BY nome'),
+        ]));
     }
 }

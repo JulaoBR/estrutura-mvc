@@ -82,7 +82,7 @@ DB::table('sessoes')->where('expira_em', '<', $agora)->delete();
 | `whereIn($col, $lista)`, `whereNull($col)` | |
 | `whereAny([$col1, $col2], $op, $valor)` | `(col1 op ? OR col2 op ?)`, para buscar em várias colunas |
 | `whereNullOr($col, $op, $valor)` | `(col IS NULL OR col op ?)`, para "diferente" não esconder os vazios |
-| `orderBy($col, 'ASC'\|'DESC')` | |
+| `orderBy($col, 'ASC'\|'DESC', nullsLast: false)` | `nullsLast: true`: vazios sempre no fim (cada banco tem a sua regra para NULL) |
 | `limit($n)`, `offset($n)` | |
 | `get()`, `first()`, `count()`, `paginate($page, $perPage)` | `perPage` no máximo 2000 (`QueryBuilder::MAX_POR_PAGINA`) |
 | `insert($dados)`, `update($dados)`, `delete()` | `update`/`delete` **exigem** `where` |

@@ -161,38 +161,39 @@ Essa rota é chamada a cada minuto por usuário com a aba aberta: precisa ser um
 
 ## Grade (listagens)
 
-Toda listagem usa o `<Grade>` (`components/Grade.tsx`), com o `Listagem::consultar()` no backend ([API.md](API.md#listagens)).
+Toda listagem usa o `<Grade>` (`components/Grade.tsx`). A tela só informa a URL da API:
 
 ```tsx
-<Grade<Usuario>
-  url="/usuarios"
-  ordemPadrao="nome"
-  colunas={[
-    { campo: 'nome', titulo: 'Nome', tipo: 'texto' },
-    { campo: 'perfil_id', titulo: 'Perfil', tipo: 'lista', opcoes: perfis, ordenavel: false },
-    { campo: 'ativo', titulo: 'Situação', tipo: 'booleano', render: (u) => (Number(u.ativo) ? 'Ativo' : 'Inativo') },
-    { campo: 'criado_em', titulo: 'Criado em', tipo: 'data' },
-  ]}
-/>
+<Grade url="/usuarios" />
 ```
 
-- **Coluna:**
-  - `campo` e `titulo` são obrigatórios;
-  - com `tipo` (`texto`, `data`, `booleano`, `lista`), a coluna entra no filtro e pode ser ordenada. O campo precisa estar em `campos` no backend;
-  - sem `tipo`, a coluna só exibe;
-  - `ordenavel: false` tira a ordenação;
-  - `render` muda a célula. Sem ele, a célula é formatada pelo tipo: data em `DD/MM/AAAA HH:MM`, booleano em Sim/Não, lista pelo rótulo da opção.
-- **Pesquisa simples:** o campo do topo busca nas colunas de `busca` do backend, 400 ms depois da última tecla.
+- **Colunas:** vêm do backend (`config/grades/<nome>.php`), e não do `.tsx`. Títulos, tipos, o que filtra, o que ordena e o que entra na busca estão descritos em [API.md](API.md#listagens).
+- **Uma requisição ao abrir:** a primeira chamada leva `definicao=1` e recebe, de uma vez, as colunas, as opções das listas e a primeira página. As seguintes (página, filtros, ordem) trazem só os dados.
+- **Formatação, pelo tipo:**
+
+  | Tipo | Exibição |
+  |---|---|
+  | `decimal` | `1.234,50`, com as `casas` da coluna, alinhado à direita |
+  | `data` | `DD/MM/AAAA` |
+  | `datetime` | `DD/MM/AAAA HH:MM` |
+  | `booleano` | os `rotulos` (padrão Sim/Não) |
+  | `lista` | o rótulo da opção |
+
+  Vazio aparece como `—`.
+- **Pesquisa simples:** o campo do topo busca nas colunas com `busca: true`, 400 ms depois da última tecla. Se nenhuma coluna tem `busca`, o campo não aparece.
 - **Filtros:** o botão abre o montador de condições (`FiltroAvancado.tsx`):
+  - só oferece as colunas com `filtro: true`;
   - cada linha tem *campo + operador + valor*, e as linhas são combinadas com E;
-  - o operador e o campo de valor mudam conforme o tipo (texto, data com calendário, Sim/Não, lista);
+  - o operador e o campo de valor mudam conforme o tipo: texto, número, calendário, Sim/Não, lista;
   - só valem depois de "Aplicar";
   - uma linha sem valor é ignorada.
-- **Ordenação:** clique no título da coluna (▲ crescente, ▼ decrescente).
+- **Ordenação:** clique no título de uma coluna com `ordenar: true` (▲ crescente, ▼ decrescente). Vazios ficam sempre no fim.
 - **Paginação:** 20, 50, 100, 500, 1000 ou 2000 linhas por página.
-- **Estado na URL:** `?pagina=2&porPagina=50&ordem=-nome&busca=ana&filtros=[...]`. Recarregar a página, voltar no navegador e compartilhar o link mantêm a consulta.
+- **Estado na URL:** `?pagina=2&porPagina=50&ordem=-nome&busca=ana&filtros=[...]`.
+  - Recarregar a página, voltar no navegador e compartilhar o link mantêm a consulta.
+  - Se o link tiver uma consulta que não vale mais (ex.: coluna removida da grade), a tela mostra o erro com o botão "Limpar a consulta".
 - Mudar a busca, os filtros, a ordem ou o tamanho da página volta para a página 1.
-- O componente não guarda estado fora da URL, então use uma `<Grade>` por tela.
+- Como o estado fica na URL, use uma `<Grade>` por tela.
 
 ## Estilo
 
