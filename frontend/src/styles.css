@@ -9,6 +9,8 @@
   --cor-borda: #dde3ea;
   --cor-erro: #b42318;
   --cor-erro-fundo: #fef3f2;
+  --cor-sucesso: #067647;
+  --cor-sucesso-fundo: #ecfdf3;
 
   --raio: 8px;
   --sombra: 0 1px 3px rgb(16 24 40 / 0.08), 0 1px 2px rgb(16 24 40 / 0.04);
@@ -106,13 +108,72 @@ input {
   cursor: wait;
 }
 
-.alerta-erro {
+.alerta-erro,
+.alerta-sucesso {
   padding: 10px 12px;
   margin-bottom: var(--espaco);
   border-radius: var(--raio);
   background: var(--cor-erro-fundo);
   color: var(--cor-erro);
   font-size: 0.9rem;
+}
+
+.alerta-sucesso {
+  background: var(--cor-sucesso-fundo);
+  color: var(--cor-sucesso);
+}
+
+.link {
+  color: var(--cor-primaria);
+  text-decoration: none;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+/* Senha com botão de mostrar/ocultar dentro do campo */
+.campo-senha {
+  position: relative;
+  display: flex;
+}
+
+.campo-senha input {
+  flex: 1;
+  padding-right: 44px;
+}
+
+.btn-ver-senha {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 40px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--cor-texto-suave);
+  cursor: pointer;
+}
+
+.btn-ver-senha:hover {
+  color: var(--cor-texto);
+}
+
+.campo-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.campo-check input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--cor-primaria);
 }
 
 /* ===== Login ===== */
@@ -126,6 +187,41 @@ input {
 .card-login {
   width: 100%;
   max-width: 380px;
+  text-align: center;
+}
+
+.card-login form {
+  text-align: left;
+}
+
+/* Área da logo da empresa. Hoje mostra as iniciais do sistema; depois recebe a imagem. */
+.login-logo {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  margin: 0 auto var(--espaco);
+  border-radius: 16px;
+  background: var(--cor-primaria);
+  color: #fff;
+  font-size: 1.5rem;
+  font-weight: 600;
+  overflow: hidden;
+}
+
+.login-opcoes {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: -4px 0 var(--espaco);
+  font-size: 0.9rem;
+}
+
+.login-rodape {
+  margin: var(--espaco) 0 0;
+  font-size: 0.9rem;
 }
 
 /* ===== Layout: topo + menu lateral + conteúdo ===== */

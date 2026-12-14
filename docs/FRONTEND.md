@@ -18,7 +18,7 @@ frontend/
     │   ├── Layout.tsx      topo (menu do usuário) + menu lateral + conteúdo
     │   └── Avatar.tsx      círculo com as iniciais do usuário
     └── modules/            mesmos módulos do backend (src/modules/)
-        ├── auth/           AuthContext.tsx, Login.tsx
+        ├── auth/           AuthContext, Login, EsqueciSenha, RedefinirSenha, TelaAcesso, CampoSenha
         ├── home/           Home.tsx
         └── perfil/         Perfil.tsx
 ```
@@ -63,7 +63,14 @@ Para PUT ou DELETE, siga o mesmo padrão em `api.ts` **quando a primeira tela pr
 O `useAuth()` devolve `{ usuario, carregando, entrar, sair }`.
 
 - Ao abrir, chama `GET /api/auth/me`. A sessão no servidor é a fonte da verdade: nada de token no `localStorage`.
-- O `App.tsx` monta conjuntos de rotas diferentes conforme o login: deslogado, só existe `/login`; logado, tudo fica dentro do `Layout`.
+- O `App.tsx` monta conjuntos de rotas diferentes conforme o login: deslogado, só existem as telas de acesso (`/login`, `/esqueci-senha`, `/redefinir-senha`); logado, tudo fica dentro do `Layout`.
+
+### Telas de acesso
+
+- **`TelaAcesso`:** card centralizado usado pelas três telas. O topo do card (`.login-logo`) é a área da logo da empresa; por enquanto mostra as iniciais de `VITE_APP_NAME`.
+- **`CampoSenha`:** campo de senha com botão de mostrar/ocultar (`aria-pressed`).
+- **Lembrar meu login:** guarda só o login no `localStorage` (`login-lembrado`) e preenche o campo na próxima vez. A senha **nunca** é guardada pelo sistema; o gerenciador de senhas do navegador continua funcionando pelos `autocomplete`.
+- **Esqueci minha senha:** `/esqueci-senha` pede o e-mail; o backend manda um link `/redefinir-senha?token=...`, que abre a tela de nova senha. Depois de salvar, volta para o login com aviso de sucesso.
 
 ## Layout
 
@@ -92,5 +99,5 @@ No canto direito do topo fica o avatar (iniciais do nome; no desktop, também o 
 
 - CSS próprio em `styles.css`, sem biblioteca de UI.
 - Cores, raio, sombra e medidas ficam nas variáveis do `:root`. Para mudar a identidade visual, mude as variáveis.
-- Classes reutilizáveis: `card`, `campo`, `btn-primario`, `btn-icone`, `avatar`, `alerta-erro`, `texto-suave`, `grade-cards`.
+- Classes reutilizáveis: `card`, `campo`, `btn-primario`, `btn-icone`, `avatar`, `alerta-erro`, `alerta-sucesso`, `link`, `campo-check`, `texto-suave`, `grade-cards`.
 - Crie uma classe nova só quando nenhuma existente servir.

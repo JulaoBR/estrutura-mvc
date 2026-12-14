@@ -1,10 +1,19 @@
 import { useState, type FormEvent } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import { mensagemErro } from '../../api'
 import { useAuth } from './AuthContext'
+import CampoSenha from './CampoSenha'
+import TelaAcesso from './TelaAcesso'
+
+// "Lembrar meu login" guarda só o login no navegador. A senha nunca é guardada pelo sistema:
+// quem quiser salvá-la usa o gerenciador de senhas do navegador.
+const CHAVE_LOGIN = 'login-lembrado'
 
 export default function Login() {
   const { entrar } = useAuth()
-  const [login, setLogin] = useState('')
+  const aviso = (useLocation().state as { aviso?: string } | null)?.aviso
+  const [login, setLogin] = useState(() => localStorage.getItem(CHAVE_LOGIN) ?? '')
+  const [lembrar, setLembrar] = useState(() => localStorage.getItem(CHAVE_LOGIN) !== null)
   const [senha, setSenha] = useState('')
   const [erro, setErro] = useState('')
   const [enviando, setEnviando] = useState(false)
@@ -15,6 +24,8 @@ export default function Login() {
     setEnviando(true)
     try {
       await entrar(login, senha)
+      if (lembrar) localStorage.setItem(CHAVE_LOGIN, login)
+      else localStorage.removeItem(CHAVE_LOGIN)
     } catch (err) {
       setErro(mensagemErro(err))
       setEnviando(false)
@@ -22,26 +33,36 @@ export default function Login() {
   }
 
   return (
-    <div className="tela-login">
-      <form className="card card-login" onSubmit={enviar}>
-        <h1>{import.meta.env.VITE_APP_NAME}</h1>
-        <p className="texto-suave">Entre com seu login e senha</p>
+    <TelaAcesso subtitulo="Entre com seu login e senha">
+      <form onSubmit={enviar}>
+        {aviso && !erro && (
+          <div className="alerta-sucesso" role="status">
+            {aviso}
+          </div>
+        )}
 
         <label className="campo">
           Login
-          <input value={login} onChange={(e) => setLogin(e.target.value)} autoComplete="username" autoFocus required />
-        </label>
-
-        <label className="campo">
-          Senha
           <input
-            type="password"
-            value={senha}
-            onChange={(e) => setSenha(e.target.value)}
-            autoComplete="current-password"
+            value={login}
+            onChange={(e) => setLogin(e.target.value)}
+            autoComplete="username"
+            autoFocus={!login}
             required
           />
         </label>
+
+        <CampoSenha rotulo="Senha" valor={senha} onChange={setSenha} autoComplete="current-password" />
+
+        <div className="login-opcoes">
+          <label className="campo-check">
+            <input type="checkbox" checked={lembrar} onChange={(e) => setLembrar(e.target.checked)} />
+            Lembrar meu login
+          </label>
+          <Link to="/esqueci-senha" className="link">
+            Esqueci minha senha
+          </Link>
+        </div>
 
         {erro && (
           <div className="alerta-erro" role="alert">
@@ -53,6 +74,6 @@ export default function Login() {
           {enviando ? 'Entrando…' : 'Entrar'}
         </button>
       </form>
-    </div>
+    </TelaAcesso>
   )
 }

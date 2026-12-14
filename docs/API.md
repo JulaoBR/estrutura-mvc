@@ -130,4 +130,6 @@ Use try/catch só quando for **tratar** o erro de verdade, por exemplo tentar ou
 | GET | `/api/auth/me` | pública | usuário logado ou `null` |
 | POST | `/api/auth/login` | pública | `{ login, senha }` → usuário |
 | POST | `/api/auth/logout` | logado | encerra a sessão |
+| POST | `/api/auth/esqueci-senha` | pública | `{ email }` → envia o link de nova senha (resposta igual exista ou não o e-mail) |
+| POST | `/api/auth/redefinir-senha` | pública | `{ token, senha }` → troca a senha (mínimo 8 caracteres) |
 | GET | `/api/home` | logado | dados da tela inicial |

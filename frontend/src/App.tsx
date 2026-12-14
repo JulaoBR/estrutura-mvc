@@ -2,7 +2,9 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { useAuth } from './modules/auth/AuthContext'
 import Layout from './components/Layout'
 import Home from './modules/home/Home'
+import EsqueciSenha from './modules/auth/EsqueciSenha'
 import Login from './modules/auth/Login'
+import RedefinirSenha from './modules/auth/RedefinirSenha'
 import Perfil from './modules/perfil/Perfil'
 
 export default function App() {
@@ -12,11 +14,13 @@ export default function App() {
     return <div className="tela-carregando">Carregando…</div>
   }
 
-  // Deslogado: só existe a tela de login.
+  // Deslogado: só existem as telas de acesso.
   if (!usuario) {
     return (
       <Routes>
         <Route path="/login" element={<Login />} />
+        <Route path="/esqueci-senha" element={<EsqueciSenha />} />
+        <Route path="/redefinir-senha" element={<RedefinirSenha />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     )

@@ -21,6 +21,7 @@ Estrutura base de sistemas web: API PHP (JSON) em `/api/*` + SPA React (TS + Vit
 - Sem banco configurado: `DB_DRIVER=sqlite` cria `database/sqlite/<dominio>.sqlite` sozinho, com o usuário admin/admin.
 - Rotas exigem login por padrão; rota pública passa `[]` explicitamente. Mutações sempre passam pelo CSRF.
 - IP do cliente: sempre `Request::ip()` (trata proxy via `TRUSTED_PROXIES`), nunca `$_SERVER['REMOTE_ADDR']`.
+- E-mail: somente via `core\Mail::send()` (SMTP do `.env`).
 - Logs: `sys_info()`, `sys_log()`, `sys_security()`, `log_exception()`. Nunca logar senha ou token.
 - Namespaces em minúsculas seguindo as pastas (`src\modules\auth\services`). Módulos em `src/modules/<modulo>/{controller,services,models}`, só com as pastas usadas.
 - Textos para o usuário em português.

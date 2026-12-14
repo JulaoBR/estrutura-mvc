@@ -12,7 +12,8 @@
         "php": "^8.4",
         "ext-mbstring": "*",
         "ext-pdo": "*",
-        "ext-session": "*"
+        "ext-session": "*",
+        "phpmailer/phpmailer": "^7.0"
     },
     "suggest": {
         "ext-pdo_sqlite": "Para DB_DRIVER=sqlite (padrão quando não há banco configurado)",

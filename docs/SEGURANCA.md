@@ -11,6 +11,8 @@
 | Força bruta | `AuthService::login` | 5 tentativas erradas por login+IP em 15 min → 429 |
 | IP do cliente | `Request::ip()` | `X-Forwarded-For` só é lido quando a requisição vem de um proxy listado em `TRUSTED_PROXIES`; sem isso, o header seria forjável e burlaria o limite de tentativas |
 | Enumeração de usuários | `AuthService::login` | mesma mensagem e mesmo tempo para login inexistente e senha errada |
+| Esqueci minha senha | `SenhaService` | resposta igual exista ou não o e-mail; o banco guarda só o hash SHA-256 do token; link vale 60 min e uma única vez; trocar a senha invalida os outros links do usuário; limite de 3 pedidos em 15 min por IP (todo pedido conta) e por usuário |
+| Senha no navegador | `Login.tsx` | "Lembrar meu login" guarda só o login no `localStorage`, nunca a senha |
 | SQL injection | `core/database/` | bind em todos os valores; nomes de tabela/coluna validados; operadores em lista fechada |
 | Exposição de dados | `Model::$columns` | `senha_hash` nunca sai nas consultas padrão |
 | Rotas protegidas | `Router` | toda rota exige login, a menos que seja declarada pública |
@@ -44,3 +46,4 @@
 - [ ] Build do frontend atualizado (`npm run build`)
 - [ ] OPcache ligado no PHP
 - [ ] pasta de logs (`LOG_PATH`) com permissão só para o usuário do servidor web
+- [ ] SMTP configurado (`MAIL_*`) e `APP_URL` preenchido, se houver proxy/HTTPS na frente: o link de nova senha usa esse endereço
