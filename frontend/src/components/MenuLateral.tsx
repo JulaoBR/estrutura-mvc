@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { NavLink, useLocation } from 'react-router-dom'
+import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { get, mensagemErro } from '../api'
 import Icone from './icones'
 
@@ -17,9 +17,35 @@ function contemRota(item: ItemMenu, pathname: string): boolean {
   return item.itens!.some((filho) => contemRota(filho, pathname))
 }
 
+// Minúsculas, sem acentos e sem caracteres especiais: "Relatórios / Vendas" -> "relatorios vendas".
+const normalizar = (texto: string) =>
+  texto
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+
+type Pagina = { rotulo: string; rota: string; caminho: string[]; busca: string }
+
+// Só os itens com link, cada um com o caminho dos grupos acima dele.
+function paginas(itens: ItemMenu[], caminho: string[] = []): Pagina[] {
+  return itens.flatMap((item) =>
+    item.itens
+      ? paginas(item.itens, [...caminho, item.rotulo])
+      : [{ rotulo: item.rotulo, rota: item.rota!, caminho, busca: normalizar([...caminho, item.rotulo].join(' ')) }],
+  )
+}
+
 export default function MenuLateral() {
   const [menu, setMenu] = useState<ItemMenu[] | null>(null)
   const [erro, setErro] = useState('')
+  const [busca, setBusca] = useState('')
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
+
+  // Ao abrir uma página, limpa a pesquisa e volta a mostrar o menu completo.
+  useEffect(() => setBusca(''), [pathname])
 
   useEffect(() => {
     get<ItemMenu[]>('/menu')
@@ -30,9 +56,50 @@ export default function MenuLateral() {
   if (erro) return <p className="menu-erro">{erro}</p>
   if (!menu) return null
 
+  // Cada palavra digitada precisa aparecer no nome da página ou no caminho dela.
+  const palavras = normalizar(busca).split(' ').filter(Boolean)
+  const encontradas = palavras.length
+    ? paginas(menu).filter((p) => palavras.every((palavra) => p.busca.includes(palavra)))
+    : null
+
   return (
     <nav aria-label="Menu principal">
-      <ListaMenu itens={menu} nivel={1} chave="m" />
+      <input
+        type="search"
+        className="menu-busca"
+        placeholder="Pesquisar no menu…"
+        aria-label="Pesquisar páginas do menu"
+        value={busca}
+        onChange={(e) => setBusca(e.target.value)}
+        onKeyDown={(e) => {
+          // Esc com texto só limpa a pesquisa (não fecha o menu no celular).
+          if (e.key === 'Escape' && busca) {
+            e.stopPropagation()
+            setBusca('')
+          }
+          if (e.key === 'Enter' && encontradas?.length) {
+            setBusca('')
+            navigate(encontradas[0].rota)
+          }
+        }}
+      />
+
+      {encontradas === null ? (
+        <ListaMenu itens={menu} nivel={1} chave="m" />
+      ) : encontradas.length ? (
+        <ul className="menu-lista">
+          {encontradas.map((p, i) => (
+            <li key={i}>
+              <NavLink to={p.rota} end className="menu-item menu-resultado">
+                <span>{p.rotulo}</span>
+                {p.caminho.length > 0 && <small>{p.caminho.join(' › ')}</small>}
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="menu-vazio">Nenhuma página encontrada.</p>
+      )}
     </nav>
   )
 }

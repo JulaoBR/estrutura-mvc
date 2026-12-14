@@ -111,6 +111,8 @@ return [
 - **Menu por cliente:** se existir `config/clients/<dominio>/menu.php`, ele substitui o `config/menu.php` para aquele domínio.
 - **Validação:** o `MenuService` confere a estrutura (chaves conhecidas, níveis, `rota` começando com `/`). Erro no arquivo vira resposta 500, e o log aponta o item, ex.: `menu[1].itens[0]: 'icone' só pode ser usado no 1º nível.`
 - **Grupos:** abrem e fecham com clique na seta. O grupo que contém a tela atual já abre expandido e fica destacado.
+- **Pesquisa:** o campo acima do menu lista só as páginas com link, cada uma com o caminho embaixo (ex.: `Financeiro › Contas a receber`). Ignora acentos, maiúsculas e caracteres especiais, e cada palavra digitada precisa aparecer no nome ou no caminho: `receber lanc` acha *Contas a receber › Lançamentos*. `Enter` abre o primeiro resultado; `Esc` limpa a pesquisa.
+- **Nome do sistema no topo:** é um link para o início (`/`). O item "Início" no `menu.php` é opcional.
 - O menu só cria **links**: a tela precisa existir no frontend. Uma rota sem tela cai no redirecionamento para o início.
 
 ### Menu do usuário

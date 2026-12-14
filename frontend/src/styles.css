@@ -240,6 +240,12 @@ input {
 
 .marca {
   font-weight: 600;
+  color: var(--cor-texto);
+  text-decoration: none;
+}
+
+.marca:hover {
+  color: var(--cor-primaria);
 }
 
 .btn-icone {
@@ -430,6 +436,47 @@ input {
 
 .grupo-ativo .icone {
   color: var(--cor-primaria);
+}
+
+.menu-busca {
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+  background: var(--cor-fundo);
+  font-size: 0.9rem;
+}
+
+.menu-busca:focus {
+  outline: 2px solid var(--cor-primaria);
+  outline-offset: -1px;
+  border-color: transparent;
+  background: var(--cor-superficie);
+}
+
+/* Resultado da pesquisa: nome da página e, embaixo, o caminho no menu */
+.menu-resultado {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.menu-resultado small {
+  color: var(--cor-texto-suave);
+  font-size: 0.78rem;
+}
+
+.menu-resultado.active small {
+  color: inherit;
+  opacity: 0.85;
+}
+
+.menu-vazio {
+  margin: 0;
+  padding: 10px 12px;
+  color: var(--cor-texto-suave);
+  font-size: 0.9rem;
 }
 
 .menu-erro {

@@ -59,7 +59,9 @@ export default function Layout() {
         >
           <IconePainel aberto={aberto} />
         </button>
-        <span className="marca">{import.meta.env.VITE_APP_NAME}</span>
+        <Link to="/" className="marca" title="Ir para o início">
+          {import.meta.env.VITE_APP_NAME}
+        </Link>
         {usuario && <MenuUsuario nome={usuario.nome} login={usuario.login} sair={sair} />}
       </header>
 
