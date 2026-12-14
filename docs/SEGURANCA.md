@@ -32,7 +32,7 @@
 7. **Logs:** nunca grave senha, token, número de cartão ou documento completo.
 8. **Usuário inicial `admin` / `admin`:** existe só no banco SQLite criado automaticamente, para testar o esqueleto. Nunca publique com ele.
 9. **Segredos** ficam só nos `.env` de `config/clients/`, que nunca são commitados. `frontend/.env` é público e não pode ter segredos.
-10. **Produção:** `APP_DEBUG=false`, HTTPS obrigatório (o cookie vira `secure` automaticamente) e a pasta `logs/` sem acesso público.
+10. **Produção:** `APP_DEBUG=false`, HTTPS obrigatório (o cookie vira `secure` automaticamente) e a pasta de logs (`LOG_PATH`) fora do alcance da web.
 11. **Upload de arquivos (quando houver):** valide tipo e tamanho, gere um nome novo e salve fora de `public/`.
 
 ## Checklist de publicação
@@ -43,4 +43,4 @@
 - [ ] `composer install --no-dev --optimize-autoloader`
 - [ ] Build do frontend atualizado (`npm run build`)
 - [ ] OPcache ligado no PHP
-- [ ] `logs/` com permissão só para o usuário do servidor web
+- [ ] pasta de logs (`LOG_PATH`) com permissão só para o usuário do servidor web

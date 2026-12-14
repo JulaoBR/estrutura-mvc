@@ -104,7 +104,7 @@ scripts/                 scripts de linha de comando
 public/                  index.php (API) + build do React
 frontend/                código-fonte do React
 docs/                    arquitetura e regras do sistema
-logs/                    logs diários (fora do git)
+logs/                    logs, se LOG_PATH=logs (fora do git; padrão é a pasta do Apache)
 ```
 
 ## Princípios: sem excesso de engenharia

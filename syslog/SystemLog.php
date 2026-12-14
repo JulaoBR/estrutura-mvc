@@ -1,5 +1,6 @@
 <?php
 
+use config\Config;
 use core\Request;
 
 // Níveis de log
@@ -12,7 +13,9 @@ define('L_SECURITY', 'SECURITY');
 define('L_UNKNOWN', 'UNKNOWN');
 
 /**
- * Grava em logs/AAAA-MM-DD.log, um arquivo por dia.
+ * Grava em LOG_PATH/LOG_FILE (do .env do domínio). Padrão: pasta de logs do Apache,
+ * arquivo <dominio>-AAAA-MM-DD.log ({data} no nome vira a data do dia).
+ * Se não conseguir gravar, manda para o log de erros do PHP/Apache.
  * Formato: data [request-id] [NIVEL] [dominio] [METODO /rota] [ip] arquivo:linha mensagem
  */
 class SystemLog
@@ -23,11 +26,6 @@ class SystemLog
 
     public static function write(string $level, mixed $message, ?array $caller = null, ?string $trace = null): void
     {
-        $dir = dirname(__DIR__) . '/logs';
-        if (!is_dir($dir)) {
-            @mkdir($dir, 0750, true);
-        }
-
         $line = date('Y-m-d H:i:s') . ' [' . self::requestId() . "] [$level]";
 
         if (PHP_SAPI === 'cli') {
@@ -53,7 +51,31 @@ class SystemLog
             $line .= "\n" . $trace;
         }
 
-        @error_log($line . "\n", 3, $dir . '/' . date('Y-m-d') . '.log');
+        if (!@error_log($line . "\n", 3, self::file())) {
+            error_log($line);
+        }
+    }
+
+    /** Caminho completo do arquivo de log, a partir de LOG_PATH e LOG_FILE. */
+    private static function file(): string
+    {
+        // O log também registra falhas da própria configuração (domínio sem .env): aí vale o padrão.
+        try {
+            $dir = Config::get('LOG_PATH') ?: (getenv('APACHE_LOG_DIR') ?: '/var/log/apache2');
+            $name = Config::get('LOG_FILE') ?: Config::host() . '-{data}.log';
+        } catch (Throwable) {
+            $dir = getenv('APACHE_LOG_DIR') ?: '/var/log/apache2';
+            $name = 'sistema-{data}.log';
+        }
+
+        if ($dir[0] !== '/') {
+            $dir = dirname(__DIR__) . '/' . $dir; // caminho relativo: a partir da raiz do projeto
+        }
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0750, true);
+        }
+
+        return rtrim($dir, '/') . '/' . str_replace('{data}', date('Y-m-d'), $name);
     }
 
     /** Id curto da requisição para agrupar as linhas de um mesmo acesso. */

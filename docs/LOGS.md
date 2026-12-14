@@ -2,7 +2,19 @@
 
 ## Onde ficam
 
-`logs/AAAA-MM-DD.log`, um arquivo por dia, na raiz do projeto. A pasta está no `.gitignore` e não é acessível pela web. Ela é criada automaticamente com permissão `0750`.
+Definido no `.env` do domínio (`config/clients/<dominio>/.env`):
+
+| Variável | Vazio (padrão) | Exemplo |
+|---|---|---|
+| `LOG_PATH` | pasta de logs do Apache (`APACHE_LOG_DIR`, normalmente `/var/log/apache2`) | `/var/log/sistemas` ou `logs` (relativo à raiz do projeto) |
+| `LOG_FILE` | `<dominio>-{data}.log` | `financeiro-{data}.log` ou `financeiro.log` |
+
+- `{data}` no nome vira `AAAA-MM-DD`: um arquivo por dia. Sem `{data}`, tudo vai para um arquivo só (use o logrotate).
+- A pasta é criada automaticamente com permissão `0750`. O usuário do Apache (`www-data`) precisa poder gravar nela.
+- Se não der para gravar (pasta sem permissão, por exemplo), a linha vai para o log de erros do PHP/Apache, então nada se perde.
+- Se o domínio não tiver `.env` (ou o Host for inválido), vale o padrão: pasta do Apache e `<dominio>-{data}.log` (ou `sistema-{data}.log`).
+- **Docker:** a imagem oficial do PHP não guarda `/var/log/apache2` fora do container (some ao recriá-lo). Aponte `LOG_PATH` para uma pasta montada como volume.
+- `logs/` dentro do projeto continua no `.gitignore` e bloqueada para a web, caso use `LOG_PATH=logs`.
 
 ## Formato
 
