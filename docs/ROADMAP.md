@@ -1,0 +1,204 @@
+# Roadmap de features
+
+Propostas de novas features para a estrutura, em ordem de prioridade. Marque `[x]` quando um item for concluído e atualize a documentação correspondente no mesmo trabalho.
+
+A ordem segue dois critérios:
+
+1. primeiro, o que **destrava o resto**;
+2. depois, o que todo sistema vai precisar para ter governança: **quem pode fazer o quê** e **quem mudou o quê**.
+
+Vale para todos os itens a regra do projeto: nada é criado sem uso real (ver [CLAUDE.md](../CLAUDE.md)).
+
+## Ponto de partida
+
+**O que a estrutura já tem:**
+
+- Login com CSRF, limite de tentativas e recuperação de senha por e-mail.
+- Vários clientes com o mesmo código, um por domínio.
+- Logs configuráveis.
+- Menu de até 3 níveis vindo do backend, com pesquisa.
+- Menu do usuário e perfil (só leitura).
+- Notificações no frontend, ainda com dados de exemplo.
+
+**O que falta:**
+
+- Scripts SQL novos são aplicados **à mão** em cada banco.
+- Não existem perfis nem permissões: qualquer usuário logado pode fazer tudo.
+- Não existe tela de usuários. Hoje eles são criados só pelo `scripts/criar-usuario.php`.
+- O `api.ts` só tem `get` e `post`, sem `put` nem `delete`.
+- Uma rota inexistente redireciona para o início, em vez de mostrar uma página de "não encontrada".
+- O perfil não permite trocar a senha.
+- Não há testes automatizados.
+- Notificações e dados da empresa ainda não têm backend.
+
+---
+
+## Fase 1: fundação
+
+Estes itens destravam os das fases seguintes.
+
+### [ ] 1. Migrações automáticas
+
+**Por quê:** hoje, cada script novo (`002_...sql`, `003_...sql`) precisa ser aplicado à mão no banco de cada cliente. É fácil esquecer algum.
+
+**Como:**
+
+- Criar a tabela `migracoes`, com o nome do script e a data em que foi aplicado.
+- Criar o comando `php scripts/migrar.php`:
+  - roda os scripts pendentes de `database/<driver>/` no banco de cada domínio em `config/clients/*`;
+  - com `APP_HOST=<dominio>`, roda só para aquele domínio.
+- Um banco SQLite novo continua sendo criado sozinho, já registrando os scripts como aplicados.
+- Reaproveitar `DB::driver()`, `DB::transaction()` e o laço de scripts que já existe em `DB::sqlite()` (`core/database/DB.php`).
+
+**Pronto quando:** rodar `migrar.php` duas vezes seguidas e a segunda vez não aplicar nada.
+
+### [ ] 2. Perfis e permissões
+
+**Por quê:** hoje qualquer usuário logado faz tudo. É a base para administrar usuários, editar os dados da empresa e esconder itens do menu.
+
+**Como:**
+
+- **Banco:**
+  - tabela `perfis`;
+  - tabela `perfil_permissoes` (`perfil_id`, `permissao`);
+  - coluna `usuarios.perfil_id`;
+  - perfil inicial "Administrador", com a permissão `*` (tudo).
+- **API:** middleware de permissão nas rotas: `['auth', 'permissao:usuarios']`. O `core/Router.php` precisa de um ajuste pequeno para aceitar parâmetro no middleware.
+- **Menu:** chave `'permissao'` nos itens de `config/menu.php`. O `MenuService` remove o que o usuário não pode ver, e um grupo que ficar vazio some junto.
+- **Frontend:**
+  - `/api/auth/me` passa a devolver `permissoes`;
+  - hook `usePermissao('usuarios')` para esconder botões.
+
+> Esconder do menu não é proteger. A proteção de verdade é o middleware na rota da API.
+
+### [ ] 3. Tela de usuários (cadastro completo)
+
+**Por quê:** criar e gerenciar usuários sem terminal. Também é o primeiro cadastro completo do sistema e vira o modelo para os próximos.
+
+**O que a tela faz:**
+
+- listar, com busca e paginação;
+- criar e editar;
+- ativar e desativar;
+- escolher o perfil;
+- enviar o link de "definir senha", reaproveitando o `SenhaService`.
+
+**Como:**
+
+- Backend em `src/modules/usuarios/`, reaproveitando o model `Usuario` (`src/modules/auth/models/Usuario.php`), o `Validator` e o `paginate()`.
+- Junto com esta tela, porque ela precisa, entram:
+  - `put` e `del` em `frontend/src/api.ts`;
+  - componentes reutilizáveis em `frontend/src/components/`:
+    - **Tabela**, com paginação no formato do `paginate()`;
+    - **Modal**;
+    - **Confirmar** ("Deseja desativar?");
+    - **Aviso**, a mensagem rápida "Salvo com sucesso".
+
+### [ ] 4. Meu perfil completo
+
+- Trocar a senha. Pede a senha atual.
+- Editar nome e e-mail.
+- A foto fica para depois, junto com o upload da logo da empresa (item 8), porque o mesmo código de upload serve aos dois.
+
+### [ ] 5. Página "não encontrada"
+
+Uma tela dentro do layout, no lugar do redirecionamento para o início. Ajuda a perceber um link errado no `menu.php`.
+
+---
+
+## Fase 2: governança e produto
+
+### [ ] 6. Auditoria
+
+**Por quê:** números confiáveis exigem saber **quem alterou o quê e quando**.
+
+**Como:**
+
+- Tabela `auditoria`, com:
+  - usuário;
+  - ação (criar, alterar, excluir);
+  - tabela e id do registro;
+  - valores antes e depois, em JSON;
+  - IP;
+  - data.
+- Função `auditar()`, chamada nos services de cadastro.
+- Tela de consulta com filtros por usuário, período e tabela. Exige a permissão `auditoria`.
+
+### [ ] 7. Backend das notificações
+
+O frontend já está pronto, e o formato esperado da API está em [FRONTEND.md](FRONTEND.md#notificações).
+
+- Tabela `notificacoes` e rotas para listar, contar as não lidas e marcar como lida.
+- Função `notificar($usuarioId, $titulo, $mensagem, $link)`, para qualquer módulo gerar notificações.
+- No final, apagar `USAR_EXEMPLO` e as funções `exemplo*()` de `Notificacoes.tsx`.
+- **Decisão pendente:** se abrir a lista zera o contador, ou se o número só diminui ao clicar em cada notificação.
+
+### [ ] 8. Dados da empresa
+
+**Por quê:** cada cliente edita nome, logo e dados da empresa numa página, sem precisar de `.env` nem de um novo build.
+
+**Como:**
+
+- Tabela `empresa`, com uma linha por banco (cada cliente já tem o seu banco): nome, CNPJ, e-mail, telefone, logo e cor principal.
+- Upload da logo: PNG, JPG ou WebP, até 1 MB. SVG fica de fora, porque pode conter script.
+  - O arquivo fica fora da `public/` e é entregue por uma rota da API.
+- Rotas:
+  - `GET /api/empresa`: pública, porque a tela de login precisa do nome e da logo;
+  - edição exige a permissão `empresa`.
+- Frontend:
+  - o card de login (`TelaAcesso`) e o topo usam o nome e a logo;
+  - a cor principal entra na variável `--cor-primaria`;
+  - a página de edição fica em `/empresa`.
+- Os e-mails passam a usar esse nome, e não o `APP_NAME` do `.env`.
+
+### [ ] 9. Exportar para CSV
+
+- Botão "Exportar" nas listagens.
+- Feito em PHP puro, sem dependência.
+- Usa `;` como separador e BOM UTF-8, para abrir direto no Excel com acentos corretos.
+
+---
+
+## Fase 3: qualidade e operação
+
+### [ ] 10. Testes automatizados
+
+- PHPUnit com SQLite em memória, cobrando:
+  - `Validator`;
+  - `QueryBuilder`;
+  - `AuthService`;
+  - `SenhaService`;
+  - `MenuService`.
+- Comando `composer test`.
+- No frontend, a checagem de tipos do `npm run build` continua sendo suficiente por enquanto.
+
+### [ ] 11. Segurança extra
+
+- Headers `Content-Security-Policy` e `Strict-Transport-Security` (HSTS) em `public/index.php`.
+- Encerrar as sessões abertas quando a senha muda:
+  - coluna `usuarios.sessao_versao`;
+  - o `AuthMiddleware` confere essa versão a cada requisição.
+
+### [ ] 12. Rota de status
+
+- `GET /api/status`, pública.
+- Responde se o banco está conectado e qual é a versão do sistema.
+- Serve para monitoramento e alerta de sistema fora do ar.
+
+---
+
+## Fora do roadmap, por enquanto
+
+Estes itens só entram se aparecer uma demanda real:
+
+- modo escuro;
+- outros idiomas;
+- filas e tarefas em segundo plano;
+- notificações em tempo real (WebSocket);
+- uso offline (PWA).
+
+## Ao concluir um item
+
+1. Marque `[x]` no título do item.
+2. Atualize os documentos afetados em `docs/` e o `CLAUDE.md`, se mudar alguma convenção.
+3. Teste os scripts SQL nos três bancos: SQLite, MySQL e PostgreSQL.

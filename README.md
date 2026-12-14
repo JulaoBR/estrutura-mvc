@@ -134,3 +134,4 @@ Antes de abrir um PR, faça a pergunta: *"dá para fazer isso com menos arquivos
 | [docs/LOGS.md](docs/LOGS.md) | níveis, funções de log, formato dos arquivos |
 | [docs/FRONTEND.md](docs/FRONTEND.md) | estrutura do React, autenticação, menu, build |
 | [docs/NOVO-MODULO.md](docs/NOVO-MODULO.md) | passo a passo para criar um módulo (back + front) |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | propostas de novas features, por fase, com checklist |
