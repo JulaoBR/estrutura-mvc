@@ -12,7 +12,7 @@ O Apache serve os dois do mesmo lugar: o que começa com `/api` vai para o PHP e
 
 | Camada | Tecnologia |
 |---|---|
-| Backend | PHP 8.1+, PDO, sem framework |
+| Backend | PHP 8.4+, PDO, sem framework |
 | Banco | SQLite para começar (sem servidor); MySQL/MariaDB ou PostgreSQL em produção (escolhido no `.env` de cada domínio) |
 | Frontend | React 18, TypeScript, Vite, react-router, axios |
 | Estilo | CSS próprio com variáveis (sem biblioteca de UI) |
@@ -34,7 +34,7 @@ O Apache serve os dois do mesmo lugar: o que começa com `/api` vai para o PHP e
 
 ## Primeiros passos
 
-**Requisitos:** PHP 8.1+ com `pdo_sqlite` (ou `pdo_mysql`/`pdo_pgsql`), Composer, Node 18+ e Apache com `mod_rewrite`.
+**Requisitos:** PHP 8.4+ (extensões `mbstring`, `session`, `pdo`) com `pdo_sqlite` (ou `pdo_mysql`/`pdo_pgsql`), Composer, Node 18+ e Apache com `mod_rewrite`.
 
 ### Começo rápido (sem banco)
 

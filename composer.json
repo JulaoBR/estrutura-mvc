@@ -2,14 +2,22 @@
     "name": "julio/estrutura-mvc",
     "description": "Estrutura base para sistemas web: API PHP em JSON + frontend React servidos no mesmo projeto.",
     "type": "project",
+    "license": "proprietary",
     "authors": [
         {
             "name": "Julio Cesar"
         }
     ],
     "require": {
-        "php": ">=8.1",
-        "ext-pdo": "*"
+        "php": "^8.4",
+        "ext-mbstring": "*",
+        "ext-pdo": "*",
+        "ext-session": "*"
+    },
+    "suggest": {
+        "ext-pdo_sqlite": "Para DB_DRIVER=sqlite (padrão quando não há banco configurado)",
+        "ext-pdo_mysql": "Para DB_DRIVER=mysql",
+        "ext-pdo_pgsql": "Para DB_DRIVER=pgsql"
     },
     "autoload": {
         "psr-4": {
