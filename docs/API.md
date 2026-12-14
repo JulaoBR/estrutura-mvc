@@ -27,26 +27,24 @@ Um middleware é uma classe com o método `handle(Request $request): void`. Para
 |---|---|---|
 | `auth` | `core\middleware\AuthMiddleware` | exige usuário logado; caso contrário, 401 |
 | `csrf` | `core\middleware\CsrfMiddleware` | confere o header `X-XSRF-TOKEN`; caso contrário, 403 |
+| `permissao:<nome>` | `core\middleware\PermissaoMiddleware` | exige a permissão no perfil do usuário (ou `*`); caso contrário, 403 e registro no log de segurança |
 
-Para criar um middleware novo, como uma checagem de perfil de administrador:
+### Permissões
+
+Cada usuário tem um perfil (`usuarios.perfil_id`), e cada perfil tem uma lista de permissões (`perfil_permissoes`). A permissão é um nome livre, normalmente o do módulo: `usuarios`, `empresa`, `auditoria`. A permissão `*` libera tudo (perfil "Administrador").
 
 ```php
-namespace core\middleware;
-
-class AdminMiddleware
-{
-    public function handle(Request $request): void
-    {
-        if (($_SESSION['perfil'] ?? '') !== 'admin') {
-            throw new HttpException('Acesso negado.', 403);
-        }
-    }
-}
-
-$router->delete('/api/usuarios/{id}', [UsuarioController::class, 'destroy'], ['auth', AdminMiddleware::class]);
+$router->get('/api/usuarios', [UsuarioController::class, 'index'], ['auth', 'permissao:usuarios']);
 ```
 
-O apelido só vale a pena (em `Router::MIDDLEWARES`) quando o middleware for usado em muitas rotas.
+- Coloque `auth` antes de `permissao:`: sem login, a resposta é 401, e não 403.
+- Dentro de um service, para uma regra que depende de permissão: `AuthService::pode('usuarios')`.
+- As permissões são lidas do banco a cada requisição, então uma mudança no perfil vale na hora, sem novo login.
+- Esconder um item do menu (`'permissao'` em `config/menu.php`) **não** protege nada. A proteção é sempre o middleware na rota.
+
+### Middleware novo
+
+Uma classe com `handle(Request $request)`, passada pelo nome da classe: `['auth', MeuMiddleware::class]`. Com `'nome:parametro'`, o parâmetro chega no construtor. O apelido (em `Router::MIDDLEWARES`) só vale a pena quando o middleware é usado em muitas rotas.
 
 ## Lendo a entrada
 
@@ -127,10 +125,10 @@ Use try/catch só quando for **tratar** o erro de verdade, por exemplo tentar ou
 
 | Método | Rota | Acesso | Descrição |
 |---|---|---|---|
-| GET | `/api/auth/me` | pública | usuário logado ou `null` |
-| POST | `/api/auth/login` | pública | `{ login, senha }` → usuário |
+| GET | `/api/auth/me` | pública | usuário logado (com `permissoes`, ex.: `["*"]`) ou `null` |
+| POST | `/api/auth/login` | pública | `{ login, senha }` → usuário, no mesmo formato do `/me` |
 | POST | `/api/auth/logout` | logado | encerra a sessão |
 | POST | `/api/auth/esqueci-senha` | pública | `{ email }` → envia o link de nova senha (resposta igual exista ou não o e-mail) |
 | POST | `/api/auth/redefinir-senha` | pública | `{ token, senha }` → troca a senha (mínimo 8 caracteres) |
-| GET | `/api/menu` | logado | menu lateral (`config/menu.php` ou o do cliente) |
+| GET | `/api/menu` | logado | menu lateral (`config/menu.php` ou o do cliente), só com os itens que o usuário pode ver |
 | GET | `/api/home` | logado | dados da tela inicial |

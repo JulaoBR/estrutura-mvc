@@ -6,6 +6,7 @@ export type Usuario = {
   nome: string
   login: string
   email: string | null
+  permissoes: string[] // do perfil; '*' = tudo
 }
 
 type AuthValor = {

@@ -110,6 +110,7 @@ return [
 
 - Cada item tem `rotulo` e **ou** `rota` (link) **ou** `itens` (submenu). Até 3 níveis.
 - `icone` só no 1º nível. Nomes: `casa`, `pasta`, `usuarios`, `usuario`, `grafico`, `configuracoes`, `dinheiro`, `documento`, `calendario`, `caixa`, `carrinho`, `ajuda`. Para criar outro, acrescente em `components/icones.tsx`. Nome inexistente: o item aparece sem ícone e há um aviso no console do navegador.
+- **Permissão:** `'permissao' => 'usuarios'`, em qualquer nível, esconde o item (com os subitens) de quem não tem essa permissão no perfil. Um grupo que fica sem itens some junto. O filtro é feito no backend (`MenuService`), e a chave não chega ao frontend. Esconder não é proteger: a rota da API também precisa de `['auth', 'permissao:usuarios']` (ver [API.md](API.md#permissões)).
 - **Menu por cliente:** se existir `config/clients/<dominio>/menu.php`, ele substitui o `config/menu.php` para aquele domínio.
 - **Validação:** o `MenuService` confere a estrutura (chaves conhecidas, níveis, `rota` começando com `/`). Erro no arquivo vira resposta 500, e o log aponta o item, ex.: `menu[1].itens[0]: 'icone' só pode ser usado no 1º nível.`
 - **Grupos:** abrem e fecham com clique na seta. O grupo que contém a tela atual já abre expandido e fica destacado.

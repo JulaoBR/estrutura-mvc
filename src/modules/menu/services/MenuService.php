@@ -4,10 +4,13 @@ namespace src\modules\menu\services;
 
 use config\Config;
 use RuntimeException;
+use src\modules\auth\services\AuthService;
 
 /**
  * Lê o menu de config/clients/<dominio>/menu.php ou, se não existir, de config/menu.php,
  * e valida a estrutura. Erro no arquivo vira exceção com a posição do item (vai para o log).
+ * Remove os itens cuja 'permissao' o usuário não tem, e os grupos que ficarem vazios.
+ * Esconder do menu não protege: a proteção é o middleware 'permissao:x' na rota da API.
  */
 class MenuService
 {
@@ -29,7 +32,7 @@ class MenuService
         return self::validar($menu, 1, 'menu', $arquivo);
     }
 
-    /** Confere cada item e devolve só as chaves conhecidas. */
+    /** Confere cada item (inclusive os que o usuário não vê) e devolve só os visíveis, com as chaves conhecidas. */
     private static function validar(array $itens, int $nivel, string $caminho, string $arquivo): array
     {
         $saida = [];
@@ -42,7 +45,7 @@ class MenuService
                 throw $erro('cada item precisa ser um array.');
             }
 
-            $desconhecidas = array_diff(array_keys($item), ['rotulo', 'rota', 'itens', 'icone']);
+            $desconhecidas = array_diff(array_keys($item), ['rotulo', 'rota', 'itens', 'icone', 'permissao']);
             if ($desconhecidas) {
                 throw $erro('chave desconhecida: ' . implode(', ', $desconhecidas) . '.');
             }
@@ -54,6 +57,9 @@ class MenuService
             }
             if (isset($item['icone']) && $nivel > 1) {
                 throw $erro("'icone' só pode ser usado no 1º nível.");
+            }
+            if (isset($item['permissao']) && (!is_string($item['permissao']) || trim($item['permissao']) === '')) {
+                throw $erro("'permissao' precisa ser um texto, ex.: 'usuarios'.");
             }
 
             $limpo = ['rotulo' => $item['rotulo']];
@@ -75,6 +81,12 @@ class MenuService
                     throw $erro('o menu aceita no máximo ' . self::MAX_NIVEIS . ' níveis.');
                 }
                 $limpo['itens'] = self::validar($item['itens'], $nivel + 1, "$onde.itens", $arquivo);
+            }
+
+            $semPermissao = isset($item['permissao']) && !AuthService::pode($item['permissao']);
+            $grupoVazio = isset($limpo['itens']) && !$limpo['itens'];
+            if ($semPermissao || $grupoVazio) {
+                continue;
             }
 
             $saida[] = $limpo;

@@ -19,11 +19,11 @@ Vale para todos os itens a regra do projeto: nada é criado sem uso real (ver [C
 - Migrações: `php scripts/migrar.php` aplica os scripts SQL pendentes em todos os bancos.
 - Menu de até 3 níveis vindo do backend, com pesquisa.
 - Menu do usuário e perfil (só leitura).
+- Perfis e permissões: middleware `permissao:<nome>` nas rotas e filtro do menu.
 - Notificações no frontend, ainda com dados de exemplo.
 
 **O que falta:**
 
-- Não existem perfis nem permissões: qualquer usuário logado pode fazer tudo.
 - Não existe tela de usuários. Hoje eles são criados só pelo `scripts/criar-usuario.php`.
 - O `api.ts` só tem `get` e `post`, sem `put` nem `delete`.
 - Uma rota inexistente redireciona para o início, em vez de mostrar uma página de "não encontrada".
@@ -52,7 +52,7 @@ Estes itens destravam os das fases seguintes.
 
 **Pronto quando:** rodar `migrar.php` duas vezes seguidas e a segunda vez não aplicar nada.
 
-### [ ] 2. Perfis e permissões
+### [x] 2. Perfis e permissões
 
 **Por quê:** hoje qualquer usuário logado faz tudo. É a base para administrar usuários, editar os dados da empresa e esconder itens do menu.
 
@@ -65,9 +65,7 @@ Estes itens destravam os das fases seguintes.
   - perfil inicial "Administrador", com a permissão `*` (tudo).
 - **API:** middleware de permissão nas rotas: `['auth', 'permissao:usuarios']`. O `core/Router.php` precisa de um ajuste pequeno para aceitar parâmetro no middleware.
 - **Menu:** chave `'permissao'` nos itens de `config/menu.php`. O `MenuService` remove o que o usuário não pode ver, e um grupo que ficar vazio some junto.
-- **Frontend:**
-  - `/api/auth/me` passa a devolver `permissoes`;
-  - hook `usePermissao('usuarios')` para esconder botões.
+- **Frontend:** `/api/auth/me` passa a devolver `permissoes`. O hook `usePermissao()` ficou para o item 3, junto com o primeiro botão que vai usá-lo.
 
 > Esconder do menu não é proteger. A proteção de verdade é o middleware na rota da API.
 
@@ -88,6 +86,8 @@ Estes itens destravam os das fases seguintes.
 - Backend em `src/modules/usuarios/`, reaproveitando o model `Usuario` (`src/modules/auth/models/Usuario.php`), o `Validator` e o `paginate()`.
 - Junto com esta tela, porque ela precisa, entram:
   - `put` e `del` em `frontend/src/api.ts`;
+  - hook `usePermissao('usuarios')`, para esconder botões (lê `usuario.permissoes` do `useAuth()`; `*` = tudo);
+  - rotas com `['auth', 'permissao:usuarios']` e o item do menu com `'permissao' => 'usuarios'`;
   - componentes reutilizáveis em `frontend/src/components/`:
     - **Tabela**, com paginação no formato do `paginate()`;
     - **Modal**;

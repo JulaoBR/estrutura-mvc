@@ -4,15 +4,17 @@ namespace core;
 
 use core\middleware\AuthMiddleware;
 use core\middleware\CsrfMiddleware;
+use core\middleware\PermissaoMiddleware;
 
 /**
  * Rotas da API.
  *
  * $router->get('/api/usuarios/{id}', [UsuarioController::class, 'show']);         // exige login (padrão)
  * $router->post('/api/auth/login', [AuthController::class, 'login'], []);         // pública
- * $router->delete('/api/x/{id}', [XController::class, 'destroy'], ['auth', AdminMiddleware::class]);
+ * $router->delete('/api/usuarios/{id}', [UsuarioController::class, 'destroy'], ['auth', 'permissao:usuarios']);
  *
  * Middlewares: apelidos de MIDDLEWARES ou nome de classe com método handle(Request).
+ * 'nome:parametro' passa o parâmetro ao construtor do middleware (ex.: 'permissao:usuarios').
  * POST/PUT/PATCH/DELETE sempre passam pelo CSRF, inclusive rotas públicas.
  */
 class Router
@@ -20,6 +22,7 @@ class Router
     private const MIDDLEWARES = [
         'auth' => AuthMiddleware::class,
         'csrf' => CsrfMiddleware::class,
+        'permissao' => PermissaoMiddleware::class,
     ];
 
     private array $routes = [];
@@ -67,9 +70,10 @@ class Router
 
             $request->params = array_filter($matches, 'is_string', ARRAY_FILTER_USE_KEY);
 
-            foreach ($middleware as $name) {
+            foreach ($middleware as $item) {
+                [$name, $param] = explode(':', $item, 2) + [1 => null];
                 $class = self::MIDDLEWARES[$name] ?? $name;
-                (new $class())->handle($request);
+                (new $class(...($param === null ? [] : [$param])))->handle($request);
             }
 
             [$controller, $function] = $action;

@@ -1,9 +1,10 @@
 <?php
 
-// Cria um usuário com senha (password_hash).
+// Cria um usuário com senha (password_hash), no perfil Administrador.
 // Uso: APP_HOST=<dominio> php scripts/criar-usuario.php <login> "<nome>" [email]
 
 use config\Config;
+use core\database\DB;
 use src\modules\auth\models\Usuario;
 
 require dirname(__DIR__) . '/vendor/autoload.php';
@@ -29,11 +30,18 @@ if (mb_strlen($senha) < 8) {
     exit(1);
 }
 
+$perfil = DB::table('perfis')->select('id')->where('nome', 'Administrador')->first();
+if (!$perfil) {
+    fwrite(STDERR, "Perfil 'Administrador' não encontrado. Rode php scripts/migrar.php.\n");
+    exit(1);
+}
+
 $id = Usuario::create([
     'nome' => $nome,
     'login' => $login,
     'email' => $email,
     'senha_hash' => password_hash($senha, PASSWORD_DEFAULT),
+    'perfil_id' => $perfil['id'],
 ]);
 
 echo "Usuário '$login' criado (id $id)." . PHP_EOL;

@@ -11,6 +11,9 @@
  *   'itens'  => lista de subitens (submenu)        ─┘
  *   'icone'  => só no 1º nível. Nomes disponíveis: casa, pasta, usuarios, usuario, grafico,
  *               configuracoes, dinheiro, documento, calendario, caixa, carrinho, ajuda
+ *   'permissao' => opcional, em qualquer nível, ex.: 'usuarios'. Quem não tem a permissão no perfil
+ *               não vê o item (nem os subitens); um grupo que fica sem itens some junto.
+ *               Só esconde: proteja também a rota da API com ['auth', 'permissao:usuarios'].
  *
  * Até 3 níveis. A rota só funciona se a tela existir no frontend (rota em App.tsx).
  *

@@ -20,6 +20,7 @@ Estrutura base de sistemas web: API PHP (JSON) em `/api/*` + SPA React (TS + Vit
 - Configuração por domínio: `config/clients/<dominio>/.env` (modelo em `config/.env.example`), lida por `Config::get()`. O domínio vem do Host; no terminal, de `APP_HOST`.
 - Sem banco configurado: `DB_DRIVER=sqlite` cria `database/sqlite/<dominio>.sqlite` sozinho, com o usuário admin/admin.
 - Rotas exigem login por padrão; rota pública passa `[]` explicitamente. Mutações sempre passam pelo CSRF.
+- Rota de módulo restrito: `['auth', 'permissao:<nome>']` (`*` no perfil = tudo). No menu, `'permissao'` só esconde; a proteção é a rota. Em service: `AuthService::pode('<nome>')`.
 - IP do cliente: sempre `Request::ip()` (trata proxy via `TRUSTED_PROXIES`), nunca `$_SERVER['REMOTE_ADDR']`.
 - E-mail: somente via `core\Mail::send()` (SMTP do `.env`).
 - Logs: `sys_info()`, `sys_log()`, `sys_security()`, `log_exception()`. Nunca logar senha ou token.

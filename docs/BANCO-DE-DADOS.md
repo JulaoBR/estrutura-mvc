@@ -14,7 +14,7 @@ DB_DATABASE=        # vazio = database/sqlite/<dominio>.sqlite; ou caminho relat
 ```
 
 - **Criação automática:** na primeira conexão, o arquivo é criado e todos os scripts de `database/sqlite/*.sql` são aplicados em ordem (e registrados em `migracoes`, ver [Scripts SQL](#scripts-sql-e-migrações)).
-- **Usuário inicial:** o script `001_usuarios.sql` já cria o usuário **admin / admin**.
+- **Usuário inicial:** o script `001_usuarios.sql` já cria o usuário **admin / admin**, e o `003_perfis.sql` o coloca no perfil Administrador.
 - **Permissão:** a pasta `database/sqlite/` precisa ser gravável pelo servidor web.
 - **Recomeçar do zero:** apague o arquivo `.sqlite`.
 - **Script novo:** num banco que já existe, rode `php scripts/migrar.php`.
@@ -151,3 +151,16 @@ APP_HOST=sistema.cliente.com.br php scripts/migrar.php   # só um domínio
 - Os scripts rodam em ordem de nome, cada um seguido do seu registro em `migracoes`.
 - Se um script falha, o comando para naquele domínio, mostra o erro e segue para os próximos domínios (saída com código 1). No SQLite e no PostgreSQL o script com erro é desfeito inteiro. **No MySQL não:** `CREATE`/`ALTER` fazem commit sozinhos, então corrija à mão o que ficou pela metade antes de rodar de novo.
 - O código fica em `DB::migrar()` (`core/database/DB.php`), o mesmo usado na criação automática do SQLite.
+
+## Tabelas do sistema
+
+| Tabela | Script | Para quê |
+|---|---|---|
+| `usuarios` | 001 | login, nome, e-mail, hash da senha, `ativo` e `perfil_id` (003) |
+| `login_tentativas` | 001 | falhas de login, para o limite de tentativas |
+| `senha_recuperacoes` | 002 | links de "esqueci minha senha" (só o hash do token) |
+| `perfis` | 003 | perfis de acesso; o script cria o "Administrador" |
+| `perfil_permissoes` | 003 | `perfil_id` + `permissao` (nome livre; `*` = tudo) |
+| `migracoes` | `migrar.php` | scripts já aplicados |
+
+O `003_perfis.sql` colocou no perfil Administrador todos os usuários que já existiam, para ninguém perder o acesso que tinha. Usuário com `perfil_id` nulo não tem nenhuma permissão: só vê o que não exige permissão.

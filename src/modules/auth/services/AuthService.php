@@ -48,7 +48,7 @@ class AuthService
         Session::regenerate();
         $_SESSION['user_id'] = $usuario['id'];
 
-        return Usuario::find($usuario['id']);
+        return self::usuarioLogado();
     }
 
     public static function logout(): void
@@ -56,8 +56,40 @@ class AuthService
         Session::destroy();
     }
 
+    /** Usuário da sessão com a lista de permissões do seu perfil, ou null. */
     public static function usuarioLogado(): ?array
     {
-        return empty($_SESSION['user_id']) ? null : Usuario::find($_SESSION['user_id']);
+        $usuario = empty($_SESSION['user_id']) ? null : Usuario::find($_SESSION['user_id']);
+
+        return $usuario ? $usuario + ['permissoes' => self::permissoes()] : null;
+    }
+
+    /**
+     * Permissões do perfil do usuário logado. Lidas do banco a cada requisição (não da sessão),
+     * para que uma mudança de perfil valha na hora; guardadas só durante a requisição.
+     */
+    public static function permissoes(): array
+    {
+        static $cache = [];
+        $id = $_SESSION['user_id'] ?? null;
+
+        if (!$id) {
+            return [];
+        }
+
+        return $cache[$id] ??= array_column(DB::select(
+            'SELECT pp.permissao FROM usuarios u
+             JOIN perfil_permissoes pp ON pp.perfil_id = u.perfil_id
+             WHERE u.id = ? ORDER BY pp.permissao',
+            [$id]
+        ), 'permissao');
+    }
+
+    /** '*' libera tudo. */
+    public static function pode(string $permissao): bool
+    {
+        $permissoes = self::permissoes();
+
+        return in_array('*', $permissoes, true) || in_array($permissao, $permissoes, true);
     }
 }
