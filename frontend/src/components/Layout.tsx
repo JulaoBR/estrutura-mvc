@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../modules/auth/AuthContext'
 import Avatar from './Avatar'
+import Notificacoes from '../modules/notificacoes/Notificacoes'
 import MenuLateral from './MenuLateral'
+import { useSuspenso } from './useSuspenso'
 
 const MOBILE = '(max-width: 900px)'
 const CHAVE_MENU = 'menu-aberto'
@@ -62,7 +64,10 @@ export default function Layout() {
         <Link to="/" className="marca" title="Ir para o início">
           {import.meta.env.VITE_APP_NAME}
         </Link>
-        {usuario && <MenuUsuario nome={usuario.nome} login={usuario.login} sair={sair} />}
+        <div className="topo-acoes">
+          <Notificacoes />
+          {usuario && <MenuUsuario nome={usuario.nome} login={usuario.login} sair={sair} />}
+        </div>
       </header>
 
       <aside id="menu-lateral" className="menu-lateral">
@@ -91,35 +96,10 @@ function IconePainel({ aberto }: { aberto: boolean }) {
 
 // Avatar no canto direito do topo; ao clicar abre o menu com Meu perfil e Sair.
 function MenuUsuario({ nome, login, sair }: { nome: string; login: string; sair: () => void }) {
-  const [aberto, setAberto] = useState(false)
-  const caixa = useRef<HTMLDivElement>(null)
-  const botao = useRef<HTMLButtonElement>(null)
-  const { pathname } = useLocation()
-
-  useEffect(() => setAberto(false), [pathname])
-
-  // Fecha com clique fora ou Esc (devolvendo o foco ao botão).
-  useEffect(() => {
-    if (!aberto) return
-    const clique = (e: MouseEvent) => {
-      if (!caixa.current?.contains(e.target as Node)) setAberto(false)
-    }
-    const tecla = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setAberto(false)
-        botao.current?.focus()
-      }
-    }
-    document.addEventListener('mousedown', clique)
-    document.addEventListener('keydown', tecla)
-    return () => {
-      document.removeEventListener('mousedown', clique)
-      document.removeEventListener('keydown', tecla)
-    }
-  }, [aberto])
+  const { aberto, setAberto, caixa, botao } = useSuspenso()
 
   return (
-    <div className="menu-usuario" ref={caixa}>
+    <div className="topo-suspenso" ref={caixa}>
       <button
         ref={botao}
         type="button"

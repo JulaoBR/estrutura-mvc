@@ -265,10 +265,38 @@ input {
   background: var(--cor-fundo);
 }
 
-/* ===== Menu do usuário (canto direito do topo) ===== */
-.menu-usuario {
+/* Número sobre um ícone (ex.: notificações não lidas) */
+.btn-icone {
   position: relative;
+}
+
+.contador {
+  position: absolute;
+  top: 3px;
+  right: 1px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border: 2px solid var(--cor-superficie);
+  border-radius: 999px;
+  background: var(--cor-erro);
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 14px;
+  text-align: center;
+}
+
+/* ===== Lado direito do topo: notificações + menu do usuário ===== */
+.topo-acoes {
   margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.topo-suspenso {
+  position: relative;
 }
 
 .btn-usuario {
@@ -344,6 +372,119 @@ input {
   text-align: left;
   text-decoration: none;
   cursor: pointer;
+}
+
+.link-botao {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cor-primaria);
+  font-size: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* ===== Notificações ===== */
+.notificacoes {
+  width: 340px;
+  padding: 0;
+}
+
+.notificacoes-titulo {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--cor-borda);
+  font-weight: 600;
+}
+
+.notificacoes-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: min(420px, 60vh);
+  overflow-y: auto;
+}
+
+.notificacoes-lista li + li {
+  border-top: 1px solid var(--cor-borda);
+}
+
+.notificacao {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 14px 10px 28px;
+  color: var(--cor-texto);
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+a.notificacao:hover {
+  background: var(--cor-fundo);
+}
+
+.notificacao.nao-lida {
+  background: color-mix(in srgb, var(--cor-primaria) 6%, transparent);
+}
+
+.notificacao-ponto {
+  position: absolute;
+  left: 12px;
+  top: 16px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--cor-primaria);
+}
+
+.notificacao strong {
+  font-weight: 500;
+}
+
+.nao-lida strong {
+  font-weight: 600;
+}
+
+.notificacao-mensagem {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: var(--cor-texto-suave);
+}
+
+.notificacao time {
+  color: var(--cor-texto-suave);
+  font-size: 0.78rem;
+}
+
+.notificacoes-aviso {
+  margin: 0;
+  padding: 14px;
+  color: var(--cor-texto-suave);
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.notificacoes-erro {
+  color: var(--cor-erro);
+}
+
+.notificacoes-mais {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  border: 0;
+  border-top: 1px solid var(--cor-borda);
+  border-radius: 0 0 var(--raio) var(--raio);
+  background: transparent;
+  color: var(--cor-primaria);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.notificacoes-mais:hover {
+  background: var(--cor-fundo);
 }
 
 .menu-suspenso-item:hover,
@@ -563,6 +704,15 @@ input {
 
   .btn-usuario {
     padding: 4px;
+  }
+
+  /* No celular, a lista de notificações ocupa a largura da tela, logo abaixo do topo */
+  .notificacoes {
+    position: fixed;
+    top: calc(var(--altura-topo) + 4px);
+    left: 8px;
+    right: 8px;
+    width: auto;
   }
 
   .conteudo {

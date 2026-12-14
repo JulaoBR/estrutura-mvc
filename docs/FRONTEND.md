@@ -18,10 +18,12 @@ frontend/
     │   ├── Layout.tsx      topo (menu do usuário) + menu lateral + conteúdo
     │   ├── MenuLateral.tsx desenha o menu vindo de GET /api/menu (até 3 níveis)
     │   ├── icones.tsx      ícones do 1º nível do menu, por nome
+    │   ├── useSuspenso.ts  abrir/fechar dos menus suspensos do topo
     │   └── Avatar.tsx      círculo com as iniciais do usuário
     └── modules/            mesmos módulos do backend (src/modules/)
         ├── auth/           AuthContext, Login, EsqueciSenha, RedefinirSenha, TelaAcesso, CampoSenha
         ├── home/           Home.tsx
+        ├── notificacoes/   Notificacoes.tsx (sino no topo)
         └── perfil/         Perfil.tsx
 ```
 
@@ -123,9 +125,39 @@ No canto direito do topo fica o avatar (iniciais do nome; no desktop, também o 
 - Para um novo item, adicione um `Link` com `role="menuitem"` e a classe `menu-suspenso-item` em `MenuUsuario`.
 - **Foto:** hoje o avatar mostra as iniciais. Quando o usuário tiver foto, ela entra no componente `Avatar`.
 
+### Notificações
+
+O sino fica no topo, à esquerda do avatar (`modules/notificacoes/Notificacoes.tsx`).
+
+- Cada vez que abre, busca a 1ª página de novo, para mostrar sempre as mais recentes. **Carregar mais** traz a próxima página e some quando não há mais.
+- **Contador no sino:** número de não lidas (acima de 99 mostra `99+`; com zero, some). Atualiza ao entrar no sistema, a cada 1 minuto com a aba visível, ao voltar para a aba e ao abrir a lista. Se a consulta falhar, o número só não muda: nenhum erro aparece na tela.
+- Não lidas têm um ponto e fundo destacado. Com `link`, a notificação vira um link para aquela tela.
+- Fecha como o menu do usuário (`useSuspenso`): clique fora, `Esc` ou navegação. No celular, ocupa a largura da tela.
+- **Backend ainda não existe:** o componente usa dados de exemplo (`USAR_EXEMPLO = true`). Ao criar a API, apague essa constante e as funções `exemplo()` e `exemploNaoLidas()`.
+
+Contrato esperado (o mesmo formato do `paginate()` do QueryBuilder):
+
+```
+GET /api/notificacoes?pagina=1   (logado)
+
+{ "items": [ { "id": 1, "titulo": "...", "mensagem": "...", "link": "/financeiro/pagar" | null,
+               "lida": false, "criado_em": "2026-12-14 16:30:00" } ],
+  "total": 23, "page": 1, "perPage": 10 }
+```
+
+Ordenado da mais recente para a mais antiga, só do usuário logado.
+
+```
+GET /api/notificacoes/nao-lidas   (logado)
+
+{ "total": 3 }
+```
+
+Essa rota é chamada a cada minuto por usuário com a aba aberta: precisa ser um `COUNT` simples, com índice em `(usuario_id, lida)`.
+
 ## Estilo
 
 - CSS próprio em `styles.css`, sem biblioteca de UI.
 - Cores, raio, sombra e medidas ficam nas variáveis do `:root`. Para mudar a identidade visual, mude as variáveis.
-- Classes reutilizáveis: `card`, `campo`, `btn-primario`, `btn-icone`, `avatar`, `alerta-erro`, `alerta-sucesso`, `link`, `campo-check`, `texto-suave`, `grade-cards`.
+- Classes reutilizáveis: `card`, `campo`, `btn-primario`, `btn-icone`, `link-botao`, `avatar`, `alerta-erro`, `alerta-sucesso`, `link`, `campo-check`, `texto-suave`, `grade-cards`.
 - Crie uma classe nova só quando nenhuma existente servir.
