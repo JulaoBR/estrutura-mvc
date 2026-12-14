@@ -16,6 +16,8 @@ frontend/
     ├── styles.css          variáveis e estilos
     ├── components/         usados por mais de um módulo
     │   ├── Layout.tsx      topo (menu do usuário) + menu lateral + conteúdo
+    │   ├── MenuLateral.tsx desenha o menu vindo de GET /api/menu (até 3 níveis)
+    │   ├── icones.tsx      ícones do 1º nível do menu, por nome
     │   └── Avatar.tsx      círculo com as iniciais do usuário
     └── modules/            mesmos módulos do backend (src/modules/)
         ├── auth/           AuthContext, Login, EsqueciSenha, RedefinirSenha, TelaAcesso, CampoSenha
@@ -85,7 +87,31 @@ O comportamento fica em `components/Layout.tsx`.
 | Fechar | botão | botão, clique no fundo, tecla `Esc` ou navegar para outra tela |
 
 - **Acessibilidade:** o botão tem `aria-expanded` e `aria-controls`. Com o menu fechado, os links ficam `visibility: hidden` e saem da navegação por teclado.
-- **Para adicionar uma tela:** crie o arquivo no módulo (`src/modules/<modulo>/`), adicione a rota em `App.tsx` e o item em `MENU` no `Layout.tsx`.
+- **Para adicionar uma tela:** crie o arquivo no módulo (`src/modules/<modulo>/`), adicione a rota em `App.tsx` e o item em `config/menu.php`.
+
+### Itens do menu (`config/menu.php`)
+
+O menu é configurado **no backend** e o frontend só desenha o que recebe de `GET /api/menu`.
+
+```php
+return [
+    ['rotulo' => 'Início', 'rota' => '/', 'icone' => 'casa'],
+    ['rotulo' => 'Cadastros', 'icone' => 'pasta', 'itens' => [
+        ['rotulo' => 'Clientes', 'rota' => '/clientes'],
+        ['rotulo' => 'Produtos', 'itens' => [
+            ['rotulo' => 'Lista', 'rota' => '/produtos'],
+            ['rotulo' => 'Categorias', 'rota' => '/produtos/categorias'],
+        ]],
+    ]],
+];
+```
+
+- Cada item tem `rotulo` e **ou** `rota` (link) **ou** `itens` (submenu). Até 3 níveis.
+- `icone` só no 1º nível. Nomes: `casa`, `pasta`, `usuarios`, `usuario`, `grafico`, `configuracoes`, `dinheiro`, `documento`, `calendario`, `caixa`, `carrinho`, `ajuda`. Para criar outro, acrescente em `components/icones.tsx`. Nome inexistente: o item aparece sem ícone e há um aviso no console do navegador.
+- **Menu por cliente:** se existir `config/clients/<dominio>/menu.php`, ele substitui o `config/menu.php` para aquele domínio.
+- **Validação:** o `MenuService` confere a estrutura (chaves conhecidas, níveis, `rota` começando com `/`). Erro no arquivo vira resposta 500, e o log aponta o item, ex.: `menu[1].itens[0]: 'icone' só pode ser usado no 1º nível.`
+- **Grupos:** abrem e fecham com clique na seta. O grupo que contém a tela atual já abre expandido e fica destacado.
+- O menu só cria **links**: a tela precisa existir no frontend. Uma rota sem tela cai no redirecionamento para o início.
 
 ### Menu do usuário
 

@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../modules/auth/AuthContext'
 import Avatar from './Avatar'
-
-// Itens do menu lateral. Para uma nova tela: crie a página, a rota em App.tsx e o item aqui.
-const MENU = [{ rotulo: 'Início', para: '/' }]
+import MenuLateral from './MenuLateral'
 
 const MOBILE = '(max-width: 900px)'
 const CHAVE_MENU = 'menu-aberto'
@@ -66,13 +64,7 @@ export default function Layout() {
       </header>
 
       <aside id="menu-lateral" className="menu-lateral">
-        <nav>
-          {MENU.map((item) => (
-            <NavLink key={item.para} to={item.para} end className="menu-item">
-              {item.rotulo}
-            </NavLink>
-          ))}
-        </nav>
+        <MenuLateral />
       </aside>
 
       <div className="menu-fundo" onClick={() => setAberto(false)} aria-hidden="true" />

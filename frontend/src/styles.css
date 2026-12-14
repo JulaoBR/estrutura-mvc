@@ -366,12 +366,77 @@ input {
   visibility: visible;
 }
 
+.menu-lateral {
+  overflow-y: auto;
+}
+
+.menu-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
 .menu-item {
-  display: block;
-  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
   border-radius: var(--raio);
+  background: transparent;
   color: var(--cor-texto);
+  font-size: 0.95rem;
+  text-align: left;
   text-decoration: none;
+  cursor: pointer;
+}
+
+.menu-item .icone {
+  flex-shrink: 0;
+  color: var(--cor-texto-suave);
+}
+
+.menu-item.active .icone {
+  color: inherit;
+}
+
+/* Recuo dos níveis 2 e 3, alinhado ao texto do nível de cima (ícone 20px + espaço 10px) */
+.menu-nivel-2 .menu-item {
+  padding-left: 42px;
+}
+
+.menu-nivel-3 .menu-item {
+  padding-left: 58px;
+  font-size: 0.9rem;
+}
+
+.menu-seta {
+  margin-left: auto;
+  flex-shrink: 0;
+  color: var(--cor-texto-suave);
+  transition: transform var(--transicao);
+}
+
+.menu-grupo[aria-expanded='true'] .menu-seta {
+  transform: rotate(90deg);
+}
+
+/* Grupo que contém a tela atual */
+.grupo-ativo {
+  color: var(--cor-primaria);
+  font-weight: 500;
+}
+
+.grupo-ativo .icone {
+  color: var(--cor-primaria);
+}
+
+.menu-erro {
+  margin: 0;
+  padding: 10px 12px;
+  color: var(--cor-erro);
+  font-size: 0.9rem;
 }
 
 .menu-item:hover {

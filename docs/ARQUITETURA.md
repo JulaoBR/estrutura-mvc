@@ -70,6 +70,7 @@ Um módulo simples pode ir do controller direto ao model, sem service. **Crie o 
   - **Origem do domínio:** na web, vem do header `Host`, sem porta e em minúsculas; no terminal, vem de `APP_HOST`.
   - **Mesmo código, vários clientes:** cada domínio aponta para o seu banco. Com SQLite, cada domínio tem o seu arquivo.
   - **Domínio sem pasta:** a API responde 500, e o log explica o motivo.
+- **Menu:** `config/menu.php`, ou `config/clients/<dominio>/menu.php` para um cliente com menu próprio. Ver [FRONTEND.md](FRONTEND.md#itens-do-menu-configmenuphp).
 - **Frontend:** `frontend/.env`, com as variáveis `VITE_*`. São públicas: tudo nesse arquivo vai para o navegador.
 
 ## Decisões

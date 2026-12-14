@@ -10,6 +10,7 @@
 
 use src\modules\auth\controller\AuthController;
 use src\modules\home\controller\HomeController;
+use src\modules\menu\controller\MenuController;
 
 // Autenticação
 $router->get('/api/auth/me', [AuthController::class, 'me'], []);
@@ -17,6 +18,9 @@ $router->post('/api/auth/login', [AuthController::class, 'login'], []);
 $router->post('/api/auth/logout', [AuthController::class, 'logout']);
 $router->post('/api/auth/esqueci-senha', [AuthController::class, 'esqueciSenha'], []);
 $router->post('/api/auth/redefinir-senha', [AuthController::class, 'redefinirSenha'], []);
+
+// Menu lateral (config/menu.php ou config/clients/<dominio>/menu.php)
+$router->get('/api/menu', [MenuController::class, 'index']);
 
 // Home
 $router->get('/api/home', [HomeController::class, 'index']);

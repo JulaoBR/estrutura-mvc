@@ -138,7 +138,7 @@ export default function Produtos() {
 Depois, registre a tela:
 
 - **Rota:** em `App.tsx`, `<Route path="produtos" element={<Produtos />} />`, dentro do `Layout`.
-- **Menu:** em `Layout.tsx`, adicione `{ rotulo: 'Produtos', para: '/produtos' }` ao `MENU`.
+- **Menu:** em `config/menu.php`, adicione `['rotulo' => 'Produtos', 'rota' => '/produtos', 'icone' => 'caixa']`.
 
 ## 7. Checklist
 
