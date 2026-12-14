@@ -14,12 +14,18 @@ frontend/
     ├── App.tsx             rotas: deslogado (login) x logado (layout)
     ├── api.ts              get/post, mensagemErro, tratamento de 401
     ├── styles.css          variáveis e estilos
-    ├── auth/AuthContext.tsx
-    ├── components/Layout.tsx   topo + menu hambúrguer + conteúdo
-    └── pages/              Login.tsx, Home.tsx
+    ├── components/         usados por mais de um módulo
+    │   ├── Layout.tsx      topo (menu do usuário) + menu lateral + conteúdo
+    │   └── Avatar.tsx      círculo com as iniciais do usuário
+    └── modules/            mesmos módulos do backend (src/modules/)
+        ├── auth/           AuthContext.tsx, Login.tsx
+        ├── home/           Home.tsx
+        └── perfil/         Perfil.tsx
 ```
 
-Quando um módulo crescer, por exemplo com várias telas e componentes próprios, agrupe em `src/modules/<modulo>/`. Até lá, `pages/` basta.
+- Cada módulo é uma pasta em `src/modules/<modulo>/`, com o mesmo nome do módulo no backend quando houver API.
+- Os arquivos ficam direto na pasta do módulo. Crie subpastas (ex.: `components/`) só quando o módulo tiver muitos arquivos.
+- O que for usado por **mais de um** módulo vai para `src/components/`.
 
 ## Desenvolvimento e build
 
@@ -27,7 +33,7 @@ Quando um módulo crescer, por exemplo com várias telas e componentes próprios
 cd frontend
 npm install
 npm run dev     # http://localhost:5173
-npm run build   # checa tipos (tsc) e gera public/index.html + public/assets/
+npm run build   # checa tipos (tsc), limpa public/assets/ e gera public/index.html + public/assets/
 ```
 
 - **No dev**, o Vite repassa `/api` para `VITE_API_TARGET` e reescreve o path dos cookies para `/`. Assim a sessão funciona em `localhost:5173`. O Host `localhost` é mantido, então o PHP usa `config/clients/localhost/.env`.
@@ -59,22 +65,32 @@ O `useAuth()` devolve `{ usuario, carregando, entrar, sair }`.
 - Ao abrir, chama `GET /api/auth/me`. A sessão no servidor é a fonte da verdade: nada de token no `localStorage`.
 - O `App.tsx` monta conjuntos de rotas diferentes conforme o login: deslogado, só existe `/login`; logado, tudo fica dentro do `Layout`.
 
-## Layout e menu hambúrguer
+## Layout
 
-O comportamento fica em `components/Layout.tsx`:
+O comportamento fica em `components/Layout.tsx`.
+
+### Menu lateral
 
 | | Desktop (> 900px) | Mobile (≤ 900px) |
 |---|---|---|
 | Estado inicial | aberto (ou como o usuário deixou, salvo no `localStorage`) | fechado |
-| Botão ☰ | abre/fecha e empurra o conteúdo | abre por cima do conteúdo, com fundo escuro |
+| Botão de painel (seta para recolher/abrir) | abre/fecha e empurra o conteúdo | abre por cima do conteúdo, com fundo escuro |
 | Fechar | botão | botão, clique no fundo, tecla `Esc` ou navegar para outra tela |
 
 - **Acessibilidade:** o botão tem `aria-expanded` e `aria-controls`. Com o menu fechado, os links ficam `visibility: hidden` e saem da navegação por teclado.
-- **Para adicionar uma tela:** crie a página, adicione a rota em `App.tsx` e o item em `MENU` no `Layout.tsx`.
+- **Para adicionar uma tela:** crie o arquivo no módulo (`src/modules/<modulo>/`), adicione a rota em `App.tsx` e o item em `MENU` no `Layout.tsx`.
+
+### Menu do usuário
+
+No canto direito do topo fica o avatar (iniciais do nome; no desktop, também o nome). Ao clicar, abre um menu com **Meu perfil** (`/perfil`) e **Sair**.
+
+- Fecha ao clicar fora, com `Esc` (o foco volta ao botão) ou ao navegar.
+- Para um novo item, adicione um `Link` com `role="menuitem"` e a classe `menu-suspenso-item` em `MenuUsuario`.
+- **Foto:** hoje o avatar mostra as iniciais. Quando o usuário tiver foto, ela entra no componente `Avatar`.
 
 ## Estilo
 
 - CSS próprio em `styles.css`, sem biblioteca de UI.
 - Cores, raio, sombra e medidas ficam nas variáveis do `:root`. Para mudar a identidade visual, mude as variáveis.
-- Classes reutilizáveis: `card`, `campo`, `btn-primario`, `btn-secundario`, `alerta-erro`, `texto-suave`, `grade-cards`.
+- Classes reutilizáveis: `card`, `campo`, `btn-primario`, `btn-icone`, `avatar`, `alerta-erro`, `texto-suave`, `grade-cards`.
 - Crie uma classe nova só quando nenhuma existente servir.

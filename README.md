@@ -29,7 +29,7 @@ O Apache serve os dois do mesmo lugar: o que começa com `/api` vai para o PHP e
 - ORM simples (query builder + models) e SQL cru, os dois passando pelo mesmo ponto.
 - Respostas JSON padronizadas, com tratamento de erros centralizado (controllers sem try/catch).
 - Logs diários em arquivo, com id da requisição e mascaramento de senhas.
-- Tela de login e home com menu hambúrguer responsivo.
+- Tela de login, home e perfil, com menu lateral recolhível e menu do usuário (avatar) no topo.
 - Vários clientes com o mesmo código: cada domínio tem o seu `.env` em `config/clients/<dominio>/`, com o seu próprio banco.
 
 ## Primeiros passos

@@ -1,8 +1,9 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
-import { useAuth } from './auth/AuthContext'
+import { useAuth } from './modules/auth/AuthContext'
 import Layout from './components/Layout'
-import Home from './pages/Home'
-import Login from './pages/Login'
+import Home from './modules/home/Home'
+import Login from './modules/auth/Login'
+import Perfil from './modules/perfil/Perfil'
 
 export default function App() {
   const { usuario, carregando } = useAuth()
@@ -25,6 +26,7 @@ export default function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Home />} />
+        <Route path="perfil" element={<Perfil />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { get, mensagemErro } from '../api'
+import { get, mensagemErro } from '../../api'
 
 type Resumo = {
   saudacao: string

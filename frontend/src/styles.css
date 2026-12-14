@@ -86,14 +86,10 @@ input {
   border-color: transparent;
 }
 
-.btn-primario,
-.btn-secundario {
+.btn-primario {
   border-radius: var(--raio);
   cursor: pointer;
   font-weight: 500;
-}
-
-.btn-primario {
   width: 100%;
   padding: 10px;
   border: 0;
@@ -108,17 +104,6 @@ input {
 .btn-primario:disabled {
   opacity: 0.7;
   cursor: wait;
-}
-
-.btn-secundario {
-  padding: 6px 12px;
-  border: 1px solid var(--cor-borda);
-  background: var(--cor-superficie);
-  color: var(--cor-texto);
-}
-
-.btn-secundario:hover {
-  background: var(--cor-fundo);
 }
 
 .alerta-erro {
@@ -161,48 +146,108 @@ input {
   font-weight: 600;
 }
 
-.topo-usuario {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.btn-menu {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 4px;
+.btn-icone {
+  display: grid;
+  place-items: center;
   width: 40px;
   height: 40px;
-  padding: 0 10px;
+  padding: 0;
   border: 0;
   border-radius: var(--raio);
   background: transparent;
+  color: var(--cor-texto);
   cursor: pointer;
 }
 
-.btn-menu:hover {
+.btn-icone:hover {
   background: var(--cor-fundo);
 }
 
-.btn-menu span {
-  display: block;
-  height: 2px;
-  background: var(--cor-texto);
-  border-radius: 1px;
-  transition: transform var(--transicao), opacity var(--transicao);
+/* ===== Menu do usuário (canto direito do topo) ===== */
+.menu-usuario {
+  position: relative;
+  margin-left: auto;
 }
 
-/* Ícone vira "X" com o menu aberto */
-.menu-aberto .btn-menu span:nth-child(1) {
-  transform: translateY(6px) rotate(45deg);
+.btn-usuario {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px 4px 4px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--cor-texto);
+  cursor: pointer;
 }
-.menu-aberto .btn-menu span:nth-child(2) {
-  opacity: 0;
+
+.btn-usuario:hover,
+.btn-usuario[aria-expanded='true'] {
+  background: var(--cor-fundo);
 }
-.menu-aberto .btn-menu span:nth-child(3) {
-  transform: translateY(-6px) rotate(-45deg);
+
+.avatar {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--cor-primaria);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.avatar-grande {
+  width: 72px;
+  height: 72px;
+  font-size: 1.5rem;
+}
+
+.menu-suspenso {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  min-width: 220px;
+  padding: 6px;
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+  box-shadow: 0 8px 24px rgb(16 24 40 / 0.12);
+}
+
+.menu-suspenso-cabecalho {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 10px 10px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--cor-borda);
+  font-size: 0.9rem;
+}
+
+.menu-suspenso-cabecalho .texto-suave {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.menu-suspenso-item {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: calc(var(--raio) - 2px);
+  background: transparent;
+  color: var(--cor-texto);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.menu-suspenso-item:hover,
+.menu-suspenso-item:focus-visible {
+  background: var(--cor-fundo);
+  outline: none;
 }
 
 .menu-lateral {
@@ -261,6 +306,29 @@ input {
   gap: var(--espaco);
 }
 
+.perfil {
+  display: flex;
+  align-items: flex-start;
+  gap: calc(var(--espaco) * 1.5);
+  max-width: 560px;
+  flex-wrap: wrap;
+}
+
+.perfil-dados {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px var(--espaco);
+  margin: 0;
+}
+
+.perfil-dados dt {
+  color: var(--cor-texto-suave);
+}
+
+.perfil-dados dd {
+  margin: 0;
+}
+
 .numero {
   display: block;
   margin-top: 8px;
@@ -281,8 +349,12 @@ input {
     background: rgb(16 24 40 / 0.45);
   }
 
-  .topo-nome {
+  .btn-usuario-nome {
     display: none;
+  }
+
+  .btn-usuario {
+    padding: 4px;
   }
 
   .conteudo {

@@ -100,11 +100,13 @@ $router->get('/api/produtos', [ProdutoController::class, 'index']);
 $router->post('/api/produtos', [ProdutoController::class, 'store']);
 ```
 
-## 6. Frontend: `frontend/src/pages/Produtos.tsx`
+## 6. Frontend: `frontend/src/modules/produtos/Produtos.tsx`
+
+O frontend segue os mesmos módulos do backend: cada módulo é uma pasta em `src/modules/`.
 
 ```tsx
 import { useEffect, useState } from 'react'
-import { get, mensagemErro } from '../api'
+import { get, mensagemErro } from '../../api'
 
 type Produto = { id: number; nome: string; preco: string }
 type Pagina<T> = { items: T[]; total: number; page: number; perPage: number }

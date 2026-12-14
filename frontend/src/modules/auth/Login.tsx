@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { mensagemErro } from '../api'
-import { useAuth } from '../auth/AuthContext'
+import { mensagemErro } from '../../api'
+import { useAuth } from './AuthContext'
 
 export default function Login() {
   const { entrar } = useAuth()

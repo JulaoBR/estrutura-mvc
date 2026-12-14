@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
-import { get, post } from '../api'
+import { get, post } from '../../api'
 
 export type Usuario = {
   id: number
