@@ -16,7 +16,7 @@ Estrutura base de sistemas web: API PHP (JSON) em `/api/*` + SPA React (TS + Vit
 - Controller: lê a entrada (`Validator::validate`), chama o service, responde com `Response::ok()`. **Sem try/catch.**
 - Erros esperados: `throw new HttpException('mensagem', status, errors)`. O `ErrorHandling` converte em JSON.
 - Banco: **somente** via `core/database` (`Model`, `DB::table()`, `DB::select()`...). Nunca `new PDO` fora de `DB.php`. Nunca concatenar valores em SQL; sempre parâmetros.
-- O SQL precisa funcionar em SQLite, MySQL **e** PostgreSQL; quando não der, use `DB::driver()` e documente. Scripts de estrutura em `database/{sqlite,mysql,pgsql}/`.
+- O SQL precisa funcionar em SQLite, MySQL **e** PostgreSQL; quando não der, use `DB::driver()` e documente. Scripts de estrutura em `database/{sqlite,mysql,pgsql}/`, mesmo nome nos três; nunca edite um script já aplicado, crie outro.
 - Configuração por domínio: `config/clients/<dominio>/.env` (modelo em `config/.env.example`), lida por `Config::get()`. O domínio vem do Host; no terminal, de `APP_HOST`.
 - Sem banco configurado: `DB_DRIVER=sqlite` cria `database/sqlite/<dominio>.sqlite` sozinho, com o usuário admin/admin.
 - Rotas exigem login por padrão; rota pública passa `[]` explicitamente. Mutações sempre passam pelo CSRF.
@@ -39,6 +39,7 @@ Estrutura base de sistemas web: API PHP (JSON) em `/api/*` + SPA React (TS + Vit
 - PHP no ambiente dev: `docker exec -w /var/www/html/estrutura-mvc dev-php <comando>` (ex.: `composer install`, `php -l arquivo.php`).
 - API dev: `http://127.0.0.1:8083/estrutura-mvc/api/...`
 - Frontend: `cd frontend && npm run dev` (dev) / `npm run build` (gera `public/index.html` + `public/assets/`, commitados).
+- Aplicar scripts SQL pendentes: `php scripts/migrar.php` (todos os domínios) ou `APP_HOST=<dominio> php scripts/migrar.php`.
 - Novo usuário: `APP_HOST=<dominio> php scripts/criar-usuario.php <login> "<nome>" [email]`.
 - Testar a API com outro domínio: `curl -H 'Host: localhost' http://127.0.0.1:8083/estrutura-mvc/api/auth/me`.
 

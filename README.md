@@ -49,7 +49,7 @@ O Apache serve os dois do mesmo lugar: o que começa com `/api` vai para o PHP e
 ### Usando MySQL/MariaDB ou PostgreSQL
 
 1. No `.env` do domínio, troque `DB_DRIVER` para `mysql` ou `pgsql` e preencha `DB_DATABASE`, `DB_HOST`, `DB_PORT`, `DB_USERNAME` e `DB_PASSWORD`.
-2. Execute o SQL do seu banco: `database/mysql/001_usuarios.sql` ou `database/pgsql/001_usuarios.sql`.
+2. Crie as tabelas: `APP_HOST=sistema.cliente.com.br php scripts/migrar.php` (ver [docs/BANCO-DE-DADOS.md](docs/BANCO-DE-DADOS.md#scripts-sql-e-migrações)).
 3. Crie o primeiro usuário. O script pede a senha:
    ```bash
    APP_HOST=sistema.cliente.com.br php scripts/criar-usuario.php admin "Administrador" admin@empresa.com
@@ -129,7 +129,7 @@ Antes de abrir um PR, faça a pergunta: *"dá para fazer isso com menos arquivos
 |---|---|
 | [docs/ARQUITETURA.md](docs/ARQUITETURA.md) | ciclo da requisição, camadas, pastas |
 | [docs/API.md](docs/API.md) | rotas, middlewares, formato das respostas, erros |
-| [docs/BANCO-DE-DADOS.md](docs/BANCO-DE-DADOS.md) | ORM, SQL cru, transações, MySQL x PostgreSQL |
+| [docs/BANCO-DE-DADOS.md](docs/BANCO-DE-DADOS.md) | ORM, SQL cru, transações, MySQL x PostgreSQL, migrações |
 | [docs/SEGURANCA.md](docs/SEGURANCA.md) | sessão, CSRF, senhas, regras obrigatórias |
 | [docs/LOGS.md](docs/LOGS.md) | níveis, funções de log, formato dos arquivos |
 | [docs/FRONTEND.md](docs/FRONTEND.md) | estrutura do React, autenticação, menu, build |

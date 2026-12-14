@@ -96,7 +96,7 @@ class DB
         $name = Config::get('DB_DATABASE');
 
         if ($driver === 'sqlite') {
-            return self::$pdo = self::sqlite($name ?: 'database/sqlite/' . Config::host() . '.sqlite');
+            return self::sqlite($name ?: 'database/sqlite/' . Config::host() . '.sqlite');
         }
 
         $dsn = match ($driver) {
@@ -109,23 +109,55 @@ class DB
     }
 
     /**
+     * Aplica os scripts de database/<driver>/ que ainda não estão na tabela `migracoes`, em ordem de nome.
+     * Cada script aplicado é registrado e nunca roda de novo. Devolve os nomes aplicados agora.
+     */
+    public static function migrar(): array
+    {
+        $driver = self::driver();
+        $data = $driver === 'pgsql' ? 'TIMESTAMP' : 'DATETIME';
+        self::execute("CREATE TABLE IF NOT EXISTS migracoes (
+            script      VARCHAR(255) NOT NULL PRIMARY KEY,
+            aplicado_em $data        NOT NULL
+        )");
+
+        $aplicados = array_column(self::select('SELECT script FROM migracoes'), 'script');
+        $novos = [];
+
+        foreach (glob(dirname(__DIR__, 2) . "/database/$driver/*.sql") as $arquivo) {
+            $script = basename($arquivo);
+            if (in_array($script, $aplicados, true)) {
+                continue;
+            }
+
+            $aplicar = function () use ($arquivo, $script) {
+                self::pdo()->exec(file_get_contents($arquivo));
+                self::table('migracoes')->insert(['script' => $script, 'aplicado_em' => date('Y-m-d H:i:s')]);
+            };
+
+            // No MySQL, CREATE/ALTER fazem commit sozinhos: não há como desfazer um script pela metade.
+            $driver === 'mysql' ? $aplicar() : self::transaction($aplicar);
+            $novos[] = $script;
+        }
+
+        return $novos;
+    }
+
+    /**
      * Banco em arquivo, para começar sem servidor de banco.
-     * Na primeira conexão o arquivo é criado e os scripts de database/sqlite/ são executados.
+     * Na primeira conexão o arquivo é criado e todos os scripts de database/sqlite/ são aplicados.
      */
     private static function sqlite(string $file): PDO
     {
-        $root = dirname(__DIR__, 2);
-        $path = str_starts_with($file, '/') ? $file : "$root/$file";
+        $path = str_starts_with($file, '/') ? $file : dirname(__DIR__, 2) . "/$file";
         $isNew = !is_file($path);
 
-        $pdo = new PDO("sqlite:$path", null, null, self::OPTIONS);
+        self::$pdo = new PDO("sqlite:$path", null, null, self::OPTIONS);
 
         if ($isNew) {
-            foreach (glob("$root/database/sqlite/*.sql") as $script) {
-                $pdo->exec(file_get_contents($script));
-            }
+            self::migrar();
         }
 
-        return $pdo;
+        return self::$pdo;
     }
 }

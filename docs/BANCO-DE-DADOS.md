@@ -13,11 +13,11 @@ DB_DRIVER=sqlite
 DB_DATABASE=        # vazio = database/sqlite/<dominio>.sqlite; ou caminho relativo à raiz / absoluto
 ```
 
-- **Criação automática:** na primeira conexão, o arquivo é criado e todos os scripts de `database/sqlite/*.sql` são executados em ordem.
+- **Criação automática:** na primeira conexão, o arquivo é criado e todos os scripts de `database/sqlite/*.sql` são aplicados em ordem (e registrados em `migracoes`, ver [Scripts SQL](#scripts-sql-e-migrações)).
 - **Usuário inicial:** o script `001_usuarios.sql` já cria o usuário **admin / admin**.
 - **Permissão:** a pasta `database/sqlite/` precisa ser gravável pelo servidor web.
 - **Recomeçar do zero:** apague o arquivo `.sqlite`.
-- **Script novo:** ele só roda num banco novo. Num banco que já existe, aplique o script à mão ou apague o arquivo.
+- **Script novo:** num banco que já existe, rode `php scripts/migrar.php`.
 
 O SQLite serve bem para protótipos e sistemas pequenos. Para produção com vários usuários simultâneos, use MySQL/MariaDB ou PostgreSQL.
 
@@ -34,7 +34,7 @@ DB_USERNAME=usuario
 DB_PASSWORD=senha
 ```
 
-A conexão só é aberta na primeira consulta da requisição.
+A conexão só é aberta na primeira consulta da requisição. Com o banco vazio já criado, rode `php scripts/migrar.php` para criar as tabelas.
 
 ## Três formas de consultar
 
@@ -136,6 +136,18 @@ O código acima funciona nos três bancos. O query builder resolve sozinho as di
 | `ILIKE`, `GROUP_CONCAT`, `STRING_AGG` | são específicos; se precisar, use `DB::driver()` e comente |
 | Maiúsculas no `LIKE` | MySQL ignora maiúsculas por padrão e PostgreSQL diferencia; use `LOWER(coluna) LIKE LOWER(?)` |
 
-## Scripts SQL
+## Scripts SQL e migrações
 
-Ficam em `database/sqlite/`, `database/mysql/` e `database/pgsql/`, numerados (`001_usuarios.sql`, `002_produtos.sql`...). Toda mudança de estrutura ganha um arquivo novo **para cada banco**. Nunca edite um arquivo que já foi executado em produção.
+Ficam em `database/sqlite/`, `database/mysql/` e `database/pgsql/`, numerados (`001_usuarios.sql`, `002_produtos.sql`...). Toda mudança de estrutura ganha um arquivo novo **para cada banco**, com o mesmo nome nos três. Nunca edite um arquivo que já foi aplicado: crie outro.
+
+Para aplicar os scripts pendentes:
+
+```bash
+php scripts/migrar.php                                   # todos os domínios de config/clients/
+APP_HOST=sistema.cliente.com.br php scripts/migrar.php   # só um domínio
+```
+
+- Cada banco tem a tabela `migracoes` (`script`, `aplicado_em`), criada pelo próprio comando. Script que já está nela não roda de novo; rodar o comando duas vezes seguidas não aplica nada na segunda.
+- Os scripts rodam em ordem de nome, cada um seguido do seu registro em `migracoes`.
+- Se um script falha, o comando para naquele domínio, mostra o erro e segue para os próximos domínios (saída com código 1). No SQLite e no PostgreSQL o script com erro é desfeito inteiro. **No MySQL não:** `CREATE`/`ALTER` fazem commit sozinhos, então corrija à mão o que ficou pela metade antes de rodar de novo.
+- O código fica em `DB::migrar()` (`core/database/DB.php`), o mesmo usado na criação automática do SQLite.

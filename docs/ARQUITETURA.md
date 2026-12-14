@@ -60,7 +60,7 @@ Um módulo simples pode ir do controller direto ao model, sem service. **Crie o 
 | `Session.php` | sessão segura, regeneração de id, token CSRF |
 | `Validator.php` | valida a entrada e devolve só os campos declarados |
 | `Mail.php` | envio de e-mail por SMTP (PHPMailer), configurado pelo `MAIL_*` do `.env` |
-| `database/DB.php` | conexão PDO (MySQL/PostgreSQL), SQL cru, transações |
+| `database/DB.php` | conexão PDO (SQLite/MySQL/PostgreSQL), SQL cru, transações, migrações |
 | `database/QueryBuilder.php` | consultas montadas com bind em todos os valores |
 | `database/Model.php` | base dos models |
 

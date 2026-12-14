@@ -16,13 +16,13 @@ Vale para todos os itens a regra do projeto: nada é criado sem uso real (ver [C
 - Login com CSRF, limite de tentativas e recuperação de senha por e-mail.
 - Vários clientes com o mesmo código, um por domínio.
 - Logs configuráveis.
+- Migrações: `php scripts/migrar.php` aplica os scripts SQL pendentes em todos os bancos.
 - Menu de até 3 níveis vindo do backend, com pesquisa.
 - Menu do usuário e perfil (só leitura).
 - Notificações no frontend, ainda com dados de exemplo.
 
 **O que falta:**
 
-- Scripts SQL novos são aplicados **à mão** em cada banco.
 - Não existem perfis nem permissões: qualquer usuário logado pode fazer tudo.
 - Não existe tela de usuários. Hoje eles são criados só pelo `scripts/criar-usuario.php`.
 - O `api.ts` só tem `get` e `post`, sem `put` nem `delete`.
@@ -37,7 +37,7 @@ Vale para todos os itens a regra do projeto: nada é criado sem uso real (ver [C
 
 Estes itens destravam os das fases seguintes.
 
-### [ ] 1. Migrações automáticas
+### [x] 1. Migrações automáticas
 
 **Por quê:** hoje, cada script novo (`002_...sql`, `003_...sql`) precisa ser aplicado à mão no banco de cada cliente. É fácil esquecer algum.
 
