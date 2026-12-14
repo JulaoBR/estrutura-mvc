@@ -12,11 +12,17 @@ use LogicException;
  *
  * DB::table('usuarios')->select('id', 'nome')->where('ativo', 1)->orderBy('nome')->get();
  * DB::table('usuarios')->where('id', '>', 10)->paginate($page, 20);
+ * DB::table('usuarios')->whereAny(['nome', 'email'], 'LIKE', '%' . QueryBuilder::escaparLike($texto) . '%');
+ *
+ * LIKE / NOT LIKE ignoram maiúsculas nos três bancos (ILIKE no PostgreSQL) e usam '!' como escape:
+ * texto digitado pelo usuário passa por escaparLike() para que % e _ não virem curinga.
  * DB::table('usuarios')->insert(['nome' => 'Ana']);         // devolve o id
  * DB::table('usuarios')->where('id', 5)->update(['nome' => 'Ana Maria']);
  */
 class QueryBuilder
 {
+    public const MAX_POR_PAGINA = 2000;
+
     private const OPERATORS = ['=', '!=', '<>', '<', '>', '<=', '>=', 'LIKE', 'NOT LIKE'];
 
     private array $columns = ['*'];
@@ -46,12 +52,29 @@ class QueryBuilder
             [$operator, $value] = ['=', $operator];
         }
 
-        $operator = strtoupper($operator);
-        if (!in_array($operator, self::OPERATORS, true)) {
-            throw new InvalidArgumentException("Operador inválido: $operator");
-        }
+        $this->wheres[] = $this->condition($column, $operator);
+        $this->bindings[] = $value;
 
-        $this->wheres[] = $this->quote($column) . " $operator ?";
+        return $this;
+    }
+
+    /** Qualquer uma das colunas: whereAny(['nome', 'email'], 'LIKE', '%ana%') → (nome LIKE ? OR email LIKE ?) */
+    public function whereAny(array $columns, string $operator, mixed $value): self
+    {
+        $conditions = array_map(fn ($column) => $this->condition($column, $operator), $columns);
+        $this->wheres[] = '(' . implode(' OR ', $conditions) . ')';
+        array_push($this->bindings, ...array_fill(0, count($columns), $value));
+
+        return $this;
+    }
+
+    /**
+     * A coluna é NULL ou atende à condição: whereNullOr('email', 'NOT LIKE', '%x%').
+     * Para "diferente"/"não contém" não esconderem as linhas em que a coluna está vazia.
+     */
+    public function whereNullOr(string $column, string $operator, mixed $value): self
+    {
+        $this->wheres[] = '(' . $this->quote($column) . ' IS NULL OR ' . $this->condition($column, $operator) . ')';
         $this->bindings[] = $value;
 
         return $this;
@@ -118,11 +141,11 @@ class QueryBuilder
         return (int) DB::first($sql, $this->bindings)['total'];
     }
 
-    /** Devolve { items, total, page, perPage }. perPage limitado a 100. */
+    /** Devolve { items, total, page, perPage }. perPage limitado a MAX_POR_PAGINA. */
     public function paginate(int $page = 1, int $perPage = 20): array
     {
         $page = max(1, $page);
-        $perPage = min(100, max(1, $perPage));
+        $perPage = min(self::MAX_POR_PAGINA, max(1, $perPage));
         $total = $this->count();
 
         $items = $this->limit($perPage)->offset(($page - 1) * $perPage)->get();
@@ -166,6 +189,32 @@ class QueryBuilder
         $this->assertHasWhere('delete');
 
         return DB::execute('DELETE FROM ' . $this->quote($this->table) . $this->whereSql(), $this->bindings);
+    }
+
+    /** Escapa % _ e ! de um texto que vai dentro de um padrão LIKE. */
+    public static function escaparLike(string $texto): string
+    {
+        return strtr($texto, ['!' => '!!', '%' => '!%', '_' => '!_']);
+    }
+
+    /** "coluna operador ?", com LIKE sem diferenciar maiúsculas e com escape '!'. */
+    private function condition(string $column, string $operator): string
+    {
+        $operator = strtoupper($operator);
+        if (!in_array($operator, self::OPERATORS, true)) {
+            throw new InvalidArgumentException("Operador inválido: $operator");
+        }
+
+        $sql = $this->quote($column) . ' ';
+        if (!str_ends_with($operator, 'LIKE')) {
+            return $sql . "$operator ?";
+        }
+
+        if (DB::driver() === 'pgsql') {
+            $operator = str_replace('LIKE', 'ILIKE', $operator);
+        }
+
+        return $sql . "$operator ? ESCAPE '!'";
     }
 
     private function toSelectSql(): string

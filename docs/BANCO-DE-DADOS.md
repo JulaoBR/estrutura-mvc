@@ -58,7 +58,7 @@ Produto::find(5);                                   // ?array
 Produto::where('ativo', 1)->orderBy('nome')->get(); // array de linhas
 Produto::where('preco', '>', 100)->first();
 Produto::query()->whereIn('id', [1, 2, 3])->get();
-Produto::query()->paginate($page, 20);              // { items, total, page, perPage }
+Produto::query()->paginate($page, 20);              // { items, total, page, perPage }; até 2000 por página
 Produto::create(['nome' => 'Caneta', 'preco' => 2.5]);  // devolve o id
 Produto::update(5, ['preco' => 3]);                     // linhas afetadas
 Produto::delete(5);
@@ -80,10 +80,14 @@ DB::table('sessoes')->where('expira_em', '<', $agora)->delete();
 | `select(...$colunas)` | |
 | `where($col, $valor)`, `where($col, $op, $valor)` | operadores: `= != <> < > <= >= LIKE NOT LIKE` |
 | `whereIn($col, $lista)`, `whereNull($col)` | |
+| `whereAny([$col1, $col2], $op, $valor)` | `(col1 op ? OR col2 op ?)`, para buscar em várias colunas |
+| `whereNullOr($col, $op, $valor)` | `(col IS NULL OR col op ?)`, para "diferente" não esconder os vazios |
 | `orderBy($col, 'ASC'\|'DESC')` | |
 | `limit($n)`, `offset($n)` | |
-| `get()`, `first()`, `count()`, `paginate($page, $perPage)` | `perPage` no máximo 100 |
+| `get()`, `first()`, `count()`, `paginate($page, $perPage)` | `perPage` no máximo 2000 (`QueryBuilder::MAX_POR_PAGINA`) |
 | `insert($dados)`, `update($dados)`, `delete()` | `update`/`delete` **exigem** `where` |
+
+**LIKE:** `LIKE` e `NOT LIKE` não diferenciam maiúsculas nos três bancos (no PostgreSQL viram `ILIKE`) e usam `!` como caractere de escape. Texto digitado pelo usuário passa por `QueryBuilder::escaparLike($texto)`, para que `%` e `_` sejam procurados literalmente: `->where('nome', 'LIKE', '%' . QueryBuilder::escaparLike($busca) . '%')`. Acentos: o MySQL (`utf8mb4_unicode_ci`) ignora, o SQLite e o PostgreSQL não.
 
 Por segurança, nomes de tabela e coluna são validados (só letras, números, `_` e `tabela.coluna`). Valores sempre vão como parâmetro.
 

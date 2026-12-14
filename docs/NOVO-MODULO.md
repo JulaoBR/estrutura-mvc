@@ -66,6 +66,7 @@ Sem regra de negócio, o controller chama o model direto e esse arquivo não exi
 
 namespace src\modules\produto\controller;
 
+use core\Listagem;
 use core\Request;
 use core\Response;
 use core\Validator;
@@ -76,7 +77,12 @@ class ProdutoController
 {
     public function index(Request $request): void
     {
-        Response::ok(Produto::query()->orderBy('nome')->paginate((int) $request->query('page', 1)));
+        // Padrão de listagem: paginação, busca, filtros e ordenação (docs/API.md#listagens)
+        Response::ok(Listagem::consultar(Produto::query(), $request,
+            campos: ['nome' => 'texto', 'ativo' => 'booleano'],
+            busca: ['nome'],
+            ordem: 'nome',
+        ));
     }
 
     public function store(Request $request): void
@@ -105,35 +111,29 @@ $router->post('/api/produtos', [ProdutoController::class, 'store']);
 O frontend segue os mesmos módulos do backend: cada módulo é uma pasta em `src/modules/`.
 
 ```tsx
-import { useEffect, useState } from 'react'
-import { get, mensagemErro } from '../../api'
+import Grade from '../../components/Grade'
 
-type Produto = { id: number; nome: string; preco: string }
-type Pagina<T> = { items: T[]; total: number; page: number; perPage: number }
+type Produto = { id: number; nome: string; preco: string; ativo: number }
 
 export default function Produtos() {
-  const [pagina, setPagina] = useState<Pagina<Produto> | null>(null)
-  const [erro, setErro] = useState('')
-
-  useEffect(() => {
-    get<Pagina<Produto>>('/produtos').then(setPagina).catch((e) => setErro(mensagemErro(e)))
-  }, [])
-
-  if (erro) return <div className="alerta-erro">{erro}</div>
-  if (!pagina) return <p className="texto-suave">Carregando…</p>
-
   return (
     <>
       <h1>Produtos</h1>
-      <div className="card">
-        {pagina.items.map((p) => (
-          <div key={p.id}>{p.nome} — R$ {p.preco}</div>
-        ))}
-      </div>
+      <Grade<Produto>
+        url="/produtos"
+        ordemPadrao="nome"
+        colunas={[
+          { campo: 'nome', titulo: 'Nome', tipo: 'texto' },
+          { campo: 'preco', titulo: 'Preço', render: (p) => `R$ ${p.preco}` },
+          { campo: 'ativo', titulo: 'Ativo', tipo: 'booleano' },
+        ]}
+      />
     </>
   )
 }
 ```
+
+As colunas com `tipo` são as mesmas de `campos` no `Listagem::consultar()` do backend. Ver [FRONTEND.md](FRONTEND.md#grade-listagens).
 
 Depois, registre a tela:
 

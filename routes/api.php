@@ -11,6 +11,7 @@
 use src\modules\auth\controller\AuthController;
 use src\modules\home\controller\HomeController;
 use src\modules\menu\controller\MenuController;
+use src\modules\usuarios\controller\UsuarioController;
 
 // Autenticação
 $router->get('/api/auth/me', [AuthController::class, 'me'], []);
@@ -24,3 +25,7 @@ $router->get('/api/menu', [MenuController::class, 'index']);
 
 // Home
 $router->get('/api/home', [HomeController::class, 'index']);
+
+// Usuários
+$router->get('/api/usuarios', [UsuarioController::class, 'index'], ['auth', 'permissao:usuarios']);
+$router->get('/api/usuarios/perfis', [UsuarioController::class, 'perfis'], ['auth', 'permissao:usuarios']);

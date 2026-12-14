@@ -100,4 +100,12 @@ return [
         ],
     ],
     // ===== FIM DO MODELO =====
+
+    [
+        'rotulo' => 'Administração',
+        'icone' => 'configuracoes',
+        'itens' => [
+            ['rotulo' => 'Usuários', 'rota' => '/usuarios', 'permissao' => 'usuarios'],
+        ],
+    ],
 ];

@@ -85,11 +85,53 @@ Toda resposta é JSON (`Content-Type: application/json; charset=utf-8`).
 { "success": false, "message": "Verifique os campos informados.", "errors": { "email": "E-mail inválido." } }
 ```
 
-**Lista paginada**, gerada por `->paginate($page, $perPage)`:
+**Lista paginada**, gerada por `->paginate($page, $perPage)` (e pelo `Listagem::consultar()`):
 
 ```json
 { "success": true, "data": { "items": [ ... ], "total": 42, "page": 1, "perPage": 20 } }
 ```
+
+## Listagens
+
+Toda tela de listagem usa o mesmo padrão: `Listagem::consultar()` (`core/Listagem.php`) no backend e o componente `<Grade>` no frontend ([FRONTEND.md](FRONTEND.md#grade-listagens)). Não crie paginação, busca ou ordenação própria.
+
+```php
+public function index(Request $request): void
+{
+    Response::ok(Listagem::consultar(Usuario::query(), $request,
+        campos: ['nome' => 'texto', 'perfil_id' => 'lista', 'ativo' => 'booleano', 'criado_em' => 'data'],
+        busca: ['nome', 'login', 'email'],   // colunas da pesquisa simples
+        ordem: 'nome',                       // ordem padrão ('-nome' = decrescente)
+    ));
+}
+```
+
+- `campos` é a **lista branca**: só esses campos podem ser filtrados e ordenados. Nunca coloque ali colunas sensíveis (`senha_hash`).
+- A tabela precisa ter `id`, que é usado para desempatar a ordenação e deixar a paginação estável.
+- Sem regra de negócio, o controller chama o `Listagem` direto, sem service.
+
+**Parâmetros (query string):**
+
+| Parâmetro | Exemplo | Regra |
+|---|---|---|
+| `pagina` | `2` | a partir de 1 |
+| `porPagina` | `50` | 1 a 2000; padrão 20 |
+| `busca` | `ana` | "contém" em qualquer coluna de `busca`; até 100 caracteres |
+| `ordem` | `nome`, `-criado_em` | um campo de `campos`; `-` = decrescente |
+| `filtros` | `[{"campo":"ativo","op":"igual","valor":"1"}]` | JSON, até 10 condições, combinadas com E |
+
+**Operadores por tipo:**
+
+| Tipo | Operadores | Valor |
+|---|---|---|
+| `texto` | `contem`, `nao_contem`, `igual`, `diferente`, `comeca` | texto, até 100 caracteres; sem diferenciar maiúsculas |
+| `data` | `igual` (o dia inteiro), `apartir`, `ate`, `entre` | `AAAA-MM-DD`; `entre` usa `valor` e `valor2` |
+| `booleano` | `igual` | `1` ou `0` |
+| `lista` | `igual`, `diferente` | o valor da opção, ex.: id do perfil |
+
+- `nao_contem` e `diferente` também trazem as linhas em que o campo está vazio (NULL).
+- Parâmetro inválido (campo fora da lista, operador de outro tipo, data inválida, `porPagina` acima de 2000...) responde **422** com a mensagem, ex.: `Verifique a consulta: condição 1: campo inválido.`
+- Um tipo novo (ex.: número) entra em `Listagem::OPERADORES` e em `OPERADORES` de `FiltroAvancado.tsx` quando a primeira tela precisar.
 
 ## Status HTTP
 
@@ -132,3 +174,5 @@ Use try/catch só quando for **tratar** o erro de verdade, por exemplo tentar ou
 | POST | `/api/auth/redefinir-senha` | pública | `{ token, senha }` → troca a senha (mínimo 8 caracteres) |
 | GET | `/api/menu` | logado | menu lateral (`config/menu.php` ou o do cliente), só com os itens que o usuário pode ver |
 | GET | `/api/home` | logado | dados da tela inicial |
+| GET | `/api/usuarios` | `usuarios` | listagem de usuários ([Listagens](#listagens)) |
+| GET | `/api/usuarios/perfis` | `usuarios` | `[{ id, nome }]` dos perfis, para o filtro e a coluna Perfil |

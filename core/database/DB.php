@@ -132,7 +132,8 @@ class DB
 
             $aplicar = function () use ($arquivo, $script) {
                 self::pdo()->exec(file_get_contents($arquivo));
-                self::table('migracoes')->insert(['script' => $script, 'aplicado_em' => date('Y-m-d H:i:s')]);
+                // SQL direto: o insert() do QueryBuilder pede RETURNING id no PostgreSQL, e migracoes não tem id.
+                self::execute('INSERT INTO migracoes (script, aplicado_em) VALUES (?, ?)', [$script, date('Y-m-d H:i:s')]);
             };
 
             // No MySQL, CREATE/ALTER fazem commit sozinhos: não há como desfazer um script pela metade.

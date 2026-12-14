@@ -20,11 +20,12 @@ Vale para todos os itens a regra do projeto: nada é criado sem uso real (ver [C
 - Menu de até 3 níveis vindo do backend, com pesquisa.
 - Menu do usuário e perfil (só leitura).
 - Perfis e permissões: middleware `permissao:<nome>` nas rotas e filtro do menu.
+- Listagem padrão (`Listagem::consultar()` + `<Grade>`): busca, condições, ordenação e até 2000 linhas por página.
 - Notificações no frontend, ainda com dados de exemplo.
 
 **O que falta:**
 
-- Não existe tela de usuários. Hoje eles são criados só pelo `scripts/criar-usuario.php`.
+- A tela de usuários só consulta. Criar e editar ainda é pelo `scripts/criar-usuario.php`.
 - O `api.ts` só tem `get` e `post`, sem `put` nem `delete`.
 - Uma rota inexistente redireciona para o início, em vez de mostrar uma página de "não encontrada".
 - O perfil não permite trocar a senha.
@@ -69,13 +70,19 @@ Estes itens destravam os das fases seguintes.
 
 > Esconder do menu não é proteger. A proteção de verdade é o middleware na rota da API.
 
-### [ ] 3. Tela de usuários (cadastro completo)
+### 3. Tela de usuários (cadastro completo)
 
 **Por quê:** criar e gerenciar usuários sem terminal. Também é o primeiro cadastro completo do sistema e vira o modelo para os próximos.
 
+#### [x] 3a. Listagem padrão + consulta de usuários
+
+- `core/Listagem.php` + `components/Grade.tsx` e `FiltroAvancado.tsx`: pesquisa simples, montador de condições, ordenação, de 20 a 2000 linhas por página, estado na URL. Ver [API.md](API.md#listagens) e [FRONTEND.md](FRONTEND.md#grade-listagens).
+- `GET /api/usuarios` e `/api/usuarios/perfis`, com `permissao:usuarios`; tela `/usuarios` no grupo "Administração" do menu.
+
+#### [ ] 3b. Cadastro
+
 **O que a tela faz:**
 
-- listar, com busca e paginação;
 - criar e editar;
 - ativar e desativar;
 - escolher o perfil;
@@ -83,13 +90,12 @@ Estes itens destravam os das fases seguintes.
 
 **Como:**
 
-- Backend em `src/modules/usuarios/`, reaproveitando o model `Usuario` (`src/modules/auth/models/Usuario.php`), o `Validator` e o `paginate()`.
-- Junto com esta tela, porque ela precisa, entram:
+- Backend em `src/modules/usuarios/` (o `UsuarioController` já existe), reaproveitando o model `Usuario` (`src/modules/auth/models/Usuario.php`) e o `Validator`.
+- Junto com esta etapa, porque ela precisa, entram:
   - `put` e `del` em `frontend/src/api.ts`;
   - hook `usePermissao('usuarios')`, para esconder botões (lê `usuario.permissoes` do `useAuth()`; `*` = tudo);
-  - rotas com `['auth', 'permissao:usuarios']` e o item do menu com `'permissao' => 'usuarios'`;
+  - uma coluna de ações na `<Grade>` (botões por linha);
   - componentes reutilizáveis em `frontend/src/components/`:
-    - **Tabela**, com paginação no formato do `paginate()`;
     - **Modal**;
     - **Confirmar** ("Deseja desativar?");
     - **Aviso**, a mensagem rápida "Salvo com sucesso".

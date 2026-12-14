@@ -19,12 +19,15 @@ frontend/
     │   ├── MenuLateral.tsx desenha o menu vindo de GET /api/menu (até 3 níveis)
     │   ├── icones.tsx      ícones do 1º nível do menu, por nome
     │   ├── useSuspenso.ts  abrir/fechar dos menus suspensos do topo
+    │   ├── Grade.tsx       listagem padrão: busca, filtros, ordenação, paginação
+    │   ├── FiltroAvancado.tsx  montador de condições da Grade
     │   └── Avatar.tsx      círculo com as iniciais do usuário
     └── modules/            mesmos módulos do backend (src/modules/)
         ├── auth/           AuthContext, Login, EsqueciSenha, RedefinirSenha, TelaAcesso, CampoSenha
         ├── home/           Home.tsx
         ├── notificacoes/   Notificacoes.tsx (sino no topo)
-        └── perfil/         Perfil.tsx
+        ├── perfil/         Perfil.tsx
+        └── usuarios/       Usuarios.tsx (listagem)
 ```
 
 - Cada módulo é uma pasta em `src/modules/<modulo>/`, com o mesmo nome do módulo no backend quando houver API.
@@ -156,9 +159,44 @@ GET /api/notificacoes/nao-lidas   (logado)
 
 Essa rota é chamada a cada minuto por usuário com a aba aberta: precisa ser um `COUNT` simples, com índice em `(usuario_id, lida)`.
 
+## Grade (listagens)
+
+Toda listagem usa o `<Grade>` (`components/Grade.tsx`), com o `Listagem::consultar()` no backend ([API.md](API.md#listagens)).
+
+```tsx
+<Grade<Usuario>
+  url="/usuarios"
+  ordemPadrao="nome"
+  colunas={[
+    { campo: 'nome', titulo: 'Nome', tipo: 'texto' },
+    { campo: 'perfil_id', titulo: 'Perfil', tipo: 'lista', opcoes: perfis, ordenavel: false },
+    { campo: 'ativo', titulo: 'Situação', tipo: 'booleano', render: (u) => (Number(u.ativo) ? 'Ativo' : 'Inativo') },
+    { campo: 'criado_em', titulo: 'Criado em', tipo: 'data' },
+  ]}
+/>
+```
+
+- **Coluna:**
+  - `campo` e `titulo` são obrigatórios;
+  - com `tipo` (`texto`, `data`, `booleano`, `lista`), a coluna entra no filtro e pode ser ordenada. O campo precisa estar em `campos` no backend;
+  - sem `tipo`, a coluna só exibe;
+  - `ordenavel: false` tira a ordenação;
+  - `render` muda a célula. Sem ele, a célula é formatada pelo tipo: data em `DD/MM/AAAA HH:MM`, booleano em Sim/Não, lista pelo rótulo da opção.
+- **Pesquisa simples:** o campo do topo busca nas colunas de `busca` do backend, 400 ms depois da última tecla.
+- **Filtros:** o botão abre o montador de condições (`FiltroAvancado.tsx`):
+  - cada linha tem *campo + operador + valor*, e as linhas são combinadas com E;
+  - o operador e o campo de valor mudam conforme o tipo (texto, data com calendário, Sim/Não, lista);
+  - só valem depois de "Aplicar";
+  - uma linha sem valor é ignorada.
+- **Ordenação:** clique no título da coluna (▲ crescente, ▼ decrescente).
+- **Paginação:** 20, 50, 100, 500, 1000 ou 2000 linhas por página.
+- **Estado na URL:** `?pagina=2&porPagina=50&ordem=-nome&busca=ana&filtros=[...]`. Recarregar a página, voltar no navegador e compartilhar o link mantêm a consulta.
+- Mudar a busca, os filtros, a ordem ou o tamanho da página volta para a página 1.
+- O componente não guarda estado fora da URL, então use uma `<Grade>` por tela.
+
 ## Estilo
 
 - CSS próprio em `styles.css`, sem biblioteca de UI.
 - Cores, raio, sombra e medidas ficam nas variáveis do `:root`. Para mudar a identidade visual, mude as variáveis.
-- Classes reutilizáveis: `card`, `campo`, `btn-primario`, `btn-icone`, `link-botao`, `avatar`, `alerta-erro`, `alerta-sucesso`, `link`, `campo-check`, `texto-suave`, `grade-cards`.
+- Classes reutilizáveis: `card`, `campo`, `btn-primario`, `btn-icone`, `link-botao`, `avatar`, `alerta-erro`, `alerta-sucesso`, `link`, `campo-check`, `texto-suave`, `grade-cards`, `btn-secundario`.
 - Crie uma classe nova só quando nenhuma existente servir.

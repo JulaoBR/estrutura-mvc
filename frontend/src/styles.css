@@ -684,6 +684,173 @@ a.notificacao:hover {
   font-size: 2rem;
 }
 
+/* ===== Grade (listagens): components/Grade.tsx e FiltroAvancado.tsx ===== */
+select {
+  font: inherit;
+}
+
+.btn-secundario {
+  padding: 8px 12px;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+  cursor: pointer;
+}
+
+.btn-secundario:hover:not(:disabled) {
+  background: var(--cor-fundo);
+}
+
+.btn-secundario:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.btn-secundario[aria-expanded='true'] {
+  border-color: var(--cor-primaria);
+  color: var(--cor-primaria);
+}
+
+.grade-topo {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.grade-busca,
+.grade-filtros select,
+.grade-filtros input,
+.grade-rodape select {
+  padding: 8px 10px;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+}
+
+.grade-busca {
+  flex: 1;
+  max-width: 360px;
+}
+
+.grade-busca:focus,
+.grade-filtros select:focus,
+.grade-filtros input:focus {
+  outline: 2px solid var(--cor-primaria);
+  outline-offset: -1px;
+  border-color: transparent;
+}
+
+.grade-filtros {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 12px;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+}
+
+.grade-condicao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.grade-filtros-acoes {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.grade-filtros-acoes .btn-primario {
+  width: auto;
+  padding: 8px 20px;
+}
+
+.grade-rolagem {
+  overflow-x: auto;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+}
+
+.grade-tabela {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.grade-tabela.carregando tbody {
+  opacity: 0.5;
+}
+
+.grade-tabela th,
+.grade-tabela td {
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--cor-borda);
+  white-space: nowrap;
+}
+
+.grade-tabela th {
+  background: var(--cor-fundo);
+  font-weight: 600;
+  color: var(--cor-texto-suave);
+}
+
+.grade-tabela tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.grade-tabela tbody tr:hover {
+  background: var(--cor-fundo);
+}
+
+.grade-ordenar {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.grade-ordenar:hover,
+th[aria-sort] .grade-ordenar {
+  color: var(--cor-texto);
+}
+
+.grade-vazio {
+  text-align: center !important;
+  color: var(--cor-texto-suave);
+  padding: 24px !important;
+}
+
+.grade-rodape {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  font-size: 0.9rem;
+  color: var(--cor-texto-suave);
+}
+
+.grade-paginas {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.grade-paginas .btn-secundario {
+  padding: 4px 10px;
+}
+
 /* ===== Mobile: menu sobre o conteúdo, com fundo escuro ===== */
 @media (max-width: 900px) {
   .menu-aberto .conteudo {

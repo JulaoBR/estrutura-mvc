@@ -6,6 +6,7 @@ import EsqueciSenha from './modules/auth/EsqueciSenha'
 import Login from './modules/auth/Login'
 import RedefinirSenha from './modules/auth/RedefinirSenha'
 import Perfil from './modules/perfil/Perfil'
+import Usuarios from './modules/usuarios/Usuarios'
 
 export default function App() {
   const { usuario, carregando } = useAuth()
@@ -31,6 +32,7 @@ export default function App() {
       <Route element={<Layout />}>
         <Route index element={<Home />} />
         <Route path="perfil" element={<Perfil />} />
+        <Route path="usuarios" element={<Usuarios />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

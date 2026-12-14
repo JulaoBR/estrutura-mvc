@@ -59,6 +59,7 @@ Um módulo simples pode ir do controller direto ao model, sem service. **Crie o 
 | `HttpException.php` | erro esperado com status HTTP e erros por campo |
 | `Session.php` | sessão segura, regeneração de id, token CSRF |
 | `Validator.php` | valida a entrada e devolve só os campos declarados |
+| `Listagem.php` | padrão de toda listagem: paginação, pesquisa simples, condições e ordenação (ver [API.md](API.md#listagens)) |
 | `Mail.php` | envio de e-mail por SMTP (PHPMailer), configurado pelo `MAIL_*` do `.env` |
 | `database/DB.php` | conexão PDO (SQLite/MySQL/PostgreSQL), SQL cru, transações, migrações |
 | `database/QueryBuilder.php` | consultas montadas com bind em todos os valores |
