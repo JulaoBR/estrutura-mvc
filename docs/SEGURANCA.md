@@ -16,6 +16,8 @@
 | SQL injection | `core/database/` | bind em todos os valores; nomes de tabela/coluna validados; operadores em lista fechada |
 | Exposição de dados | `Model::$columns` | `senha_hash` nunca sai nas consultas padrão |
 | Rotas protegidas | `Router` | toda rota exige login, a menos que seja declarada pública |
+| Usuário desativado | `AuthMiddleware` / `AuthService::usuarioLogado()` | o usuário é relido do banco a cada requisição: desativado ou removido, a sessão cai na hora. Ninguém desativa a si mesmo nem muda o próprio perfil (`UsuarioService`) |
+| Novo usuário | `UsuarioService::criar` | nasce com uma senha aleatória que ninguém conhece e recebe o link de "definir senha" por e-mail (mesmas regras do link de recuperação); o administrador nunca vê nem digita a senha |
 | Permissões | `PermissaoMiddleware` / `AuthService::pode()` | `['auth', 'permissao:<nome>']` na rota → 403 e registro no log de segurança para quem não tem a permissão no perfil; lidas do banco a cada requisição |
 | Vazamento de erros | `ErrorHandling` | `display_errors=0`; o cliente recebe mensagem genérica e o detalhe vai para o log |
 | Headers | `public/index.php` | `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: same-origin` |

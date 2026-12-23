@@ -4,12 +4,14 @@ namespace core\middleware;
 
 use core\HttpException;
 use core\Request;
+use src\modules\auth\services\AuthService;
 
+/** Exige sessão de um usuário que ainda existe e está ativo; caso contrário, 401. */
 class AuthMiddleware
 {
     public function handle(Request $request): void
     {
-        if (empty($_SESSION['user_id'])) {
+        if (!AuthService::usuarioLogado()) {
             throw new HttpException('Sessão expirada. Faça login novamente.', 401);
         }
     }

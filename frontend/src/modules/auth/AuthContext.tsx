@@ -37,7 +37,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   async function entrar(login: string, senha: string) {
-    setUsuario(await post<Usuario>('/auth/login', { login, senha }))
+    setUsuario((await post<Usuario>('/auth/login', { login, senha })).dados)
   }
 
   async function sair() {

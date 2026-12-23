@@ -41,7 +41,8 @@ h1 {
 }
 
 button,
-input {
+input,
+select {
   font: inherit;
 }
 
@@ -75,14 +76,16 @@ input {
   font-weight: 500;
 }
 
-.campo input {
+.campo input,
+.campo select {
   padding: 10px 12px;
   border: 1px solid var(--cor-borda);
   border-radius: var(--raio);
   background: var(--cor-superficie);
 }
 
-.campo input:focus {
+.campo input:focus,
+.campo select:focus {
   outline: 2px solid var(--cor-primaria);
   outline-offset: -1px;
   border-color: transparent;
@@ -121,6 +124,83 @@ input {
 .alerta-sucesso {
   background: var(--cor-sucesso-fundo);
   color: var(--cor-sucesso);
+}
+
+/* Mensagem embaixo do campo: erro do backend (422) ou dica */
+.campo-erro,
+.campo-dica {
+  font-weight: 400;
+  font-size: 0.82rem;
+  color: var(--cor-erro);
+}
+
+.campo-dica {
+  color: var(--cor-texto-suave);
+}
+
+/* Tela de cadastro aberta na área de conteúdo: components/Formulario.tsx */
+.tela-formulario {
+  max-width: 640px;
+  margin-top: var(--espaco);
+}
+
+/* Botões no fim do formulário, do Confirmar e do modal: Cancelar + ação principal */
+.rodape-acoes {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.rodape-acoes .btn-primario {
+  width: auto;
+  padding: 8px 20px;
+}
+
+/* ===== Modal e Confirmar: components/Modal.tsx e Confirmar.tsx ===== */
+.modal {
+  width: min(480px, calc(100vw - 32px));
+  padding: calc(var(--espaco) * 1.5);
+  border: 0;
+  border-radius: var(--raio);
+  box-shadow: 0 16px 48px rgb(16 24 40 / 0.2);
+  color: var(--cor-texto);
+}
+
+.modal::backdrop {
+  background: rgb(16 24 40 / 0.45);
+}
+
+.modal-topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: -8px -8px var(--espaco) 0;
+}
+
+.modal-topo h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.modal-texto {
+  margin: 0 0 calc(var(--espaco) * 1.5);
+}
+
+/* ===== Avisos: components/Aviso.tsx ===== */
+.avisos {
+  position: fixed;
+  right: var(--espaco);
+  bottom: var(--espaco);
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: min(380px, calc(100vw - 32px));
+}
+
+.avisos > div {
+  margin: 0;
+  box-shadow: 0 8px 24px rgb(16 24 40 / 0.12);
 }
 
 .link {
@@ -685,10 +765,6 @@ a.notificacao:hover {
 }
 
 /* ===== Grade (listagens): components/Grade.tsx e FiltroAvancado.tsx ===== */
-select {
-  font: inherit;
-}
-
 .btn-secundario {
   padding: 8px 12px;
   border: 1px solid var(--cor-borda);
@@ -732,6 +808,19 @@ select {
 .grade-busca {
   flex: 1;
   max-width: 360px;
+}
+
+/* Botões do topo da grade (ex.: "Novo usuário"), à direita */
+.grade-topo-botoes {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.grade-topo-botoes .btn-primario {
+  width: auto;
+  padding: 8px 16px;
+  white-space: nowrap;
 }
 
 .grade-busca:focus,
@@ -826,6 +915,20 @@ th[aria-sort] .grade-ordenar {
 
 .grade-tabela .grade-numero {
   text-align: right;
+}
+
+/* Botões por linha (acoes do controller), na última coluna */
+.grade-tabela .grade-acoes {
+  text-align: right;
+}
+
+td.grade-acoes .btn-secundario {
+  padding: 3px 10px;
+  font-size: 0.85rem;
+}
+
+td.grade-acoes .btn-secundario + .btn-secundario {
+  margin-left: 6px;
 }
 
 .grade-vazio {

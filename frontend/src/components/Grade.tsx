@@ -1,12 +1,18 @@
 import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
-import { get, mensagemErro } from '../api'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { del, get, mensagemErro, post, put, type Resultado } from '../api'
+import { acharCadastro } from '../cadastros'
+import { avisar } from './Aviso'
+import Confirmar from './Confirmar'
+import { AbrirFormulario, type Cadastro } from './Formulario'
 import FiltroAvancado, { type Condicao } from './FiltroAvancado'
 
 /**
  * Listagem padrão: pesquisa simples, condições (pesquisa avançada), ordenação e paginação.
  * As colunas vêm do backend (config/grades/<nome>.php), na primeira resposta (definicao=1),
  * junto com os dados; depois, cada mudança busca só os dados. O estado fica na URL da página.
+ * Botões (topo e por linha) vêm do controller: com 'api', a Grade confirma, chama e recarrega;
+ * com 'formulario', abre a tela de cadastro (src/cadastros.ts) como tela ou modal ('modo').
  * Ver docs/FRONTEND.md#grade-listagens.
  */
 
@@ -26,15 +32,29 @@ export type Coluna = {
   opcoes?: Opcao[] // lista
 }
 
-type Definicao = { ordem: string; colunas: Coluna[] }
+/** Botão, como o controller define em Listagem::consultar(..., acoes: [...], topo: [...]). */
+type Acao = {
+  acao: string
+  rotulo: string
+  api?: string // 'PUT /usuarios/{id}/desativar'
+  confirmar?: string // 'Desativar {nome}?'
+  formulario?: string // '/usuarios/{id}'
+  modo?: 'pagina' | 'modal' // com formulario; o backend preenche 'pagina'
+  se?: Record<string, string | number | boolean> // só nas linhas com esses valores
+}
+
+type Definicao = { ordem: string; colunas: Coluna[]; acoes: Acao[]; topo: Acao[] }
 type Linha = { id: number | string } & Record<string, unknown>
 type Resposta = { items: Linha[]; total: number; page: number; perPage: number; definicao?: Definicao }
 
 const POR_PAGINA = [20, 50, 100, 500, 1000, 2000]
 const ESPERA_BUSCA = 400 // ms depois da última tecla
 
+const CHAMADAS: Record<string, (url: string) => Promise<Resultado<unknown>>> = { POST: post, PUT: put, DELETE: del }
+
 export default function Grade({ url }: { url: string }) {
   const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
   const pagina = Number(params.get('pagina')) || 1
   const porPagina = Number(params.get('porPagina')) || POR_PAGINA[0]
   const busca = params.get('busca') ?? ''
@@ -46,6 +66,9 @@ export default function Grade({ url }: { url: string }) {
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
   const [filtrosAbertos, setFiltrosAbertos] = useState(false)
+  const [confirmando, setConfirmando] = useState<{ acao: Acao; linha: Linha } | null>(null)
+  const [modal, setModal] = useState<{ cadastro: Cadastro; id: string | null } | null>(null)
+  const [recargas, setRecargas] = useState(0)
 
   const ordem = params.get('ordem') || definicao?.ordem
 
@@ -100,7 +123,39 @@ export default function Grade({ url }: { url: string }) {
     return () => {
       atual = false
     }
-  }, [url, chaveConsulta])
+  }, [url, chaveConsulta, recargas])
+
+  /** linha: vazia nos botões do topo. */
+  function clicar(acao: Acao, linha: Linha | null) {
+    if (acao.formulario) abrir(acao, linha)
+    else if (acao.confirmar && linha) setConfirmando({ acao, linha })
+    else executar(acao, linha)
+  }
+
+  /** Tela: navega (a volta usa navigate(-1) e mantém esta consulta). Modal: abre por cima e recarrega ao salvar. */
+  function abrir(acao: Acao, linha: Linha | null) {
+    const caminho = trocar(acao.formulario!, linha, encodeURIComponent)
+    const achado = acharCadastro(caminho)
+    if (!achado) {
+      avisar(`Formulário ${caminho} não está registrado em src/cadastros.ts.`, 'erro')
+      return
+    }
+    if (acao.modo === 'modal') setModal(achado)
+    else navigate(caminho, { state: { voltar: true } })
+  }
+
+  /** Botão com 'api': chama, mostra a mensagem do backend e recarrega a página atual. */
+  async function executar(acao: Acao, linha: Linha | null) {
+    const [metodo, caminho] = acao.api!.split(' ')
+    try {
+      const { mensagem } = await CHAMADAS[metodo](trocar(caminho, linha, encodeURIComponent))
+      avisar(mensagem)
+      setRecargas((n) => n + 1)
+    } catch (e) {
+      avisar(mensagemErro(e), 'erro')
+    }
+    setConfirmando(null)
+  }
 
   if (!definicao) {
     if (!erro) return <p className="texto-suave">Carregando…</p>
@@ -117,7 +172,7 @@ export default function Grade({ url }: { url: string }) {
     )
   }
 
-  const { colunas } = definicao
+  const { colunas, acoes, topo } = definicao
   const temBusca = colunas.some((c) => c.busca)
   const filtraveis = colunas.filter((c) => c.filtro)
   const total = dados?.total ?? 0
@@ -161,6 +216,15 @@ export default function Grade({ url }: { url: string }) {
             Limpar
           </button>
         )}
+        {topo.length > 0 && (
+          <div className="grade-topo-botoes">
+            {topo.map((a) => (
+              <button key={a.acao} type="button" className="btn-primario" onClick={() => clicar(a, null)}>
+                {a.rotulo}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {filtrosAbertos && filtraveis.length > 0 && (
@@ -201,6 +265,7 @@ export default function Grade({ url }: { url: string }) {
                   </th>
                 )
               })}
+              {acoes.length > 0 && <th className="grade-acoes">Ações</th>}
             </tr>
           </thead>
           <tbody>
@@ -211,11 +276,22 @@ export default function Grade({ url }: { url: string }) {
                     {formatar(c, linha[c.campo])}
                   </td>
                 ))}
+                {acoes.length > 0 && (
+                  <td className="grade-acoes">
+                    {acoes
+                      .filter((a) => Object.entries(a.se ?? {}).every(([campo, valor]) => texto01(linha[campo]) === texto01(valor)))
+                      .map((a) => (
+                        <button key={a.acao} type="button" className="btn-secundario" onClick={() => clicar(a, linha)}>
+                          {a.rotulo}
+                        </button>
+                      ))}
+                  </td>
+                )}
               </tr>
             ))}
             {dados && !dados.items.length && (
               <tr>
-                <td colSpan={colunas.length} className="grade-vazio">
+                <td colSpan={colunas.length + (acoes.length > 0 ? 1 : 0)} className="grade-vazio">
                   Nenhum registro encontrado.
                 </td>
               </tr>
@@ -256,8 +332,39 @@ export default function Grade({ url }: { url: string }) {
           </button>
         </nav>
       </div>
+
+      {confirmando && (
+        <Confirmar
+          mensagem={trocar(confirmando.acao.confirmar!, confirmando.linha)}
+          rotulo={confirmando.acao.rotulo}
+          onConfirmar={() => executar(confirmando.acao, confirmando.linha)}
+          onCancelar={() => setConfirmando(null)}
+        />
+      )}
+
+      {modal && (
+        <AbrirFormulario
+          modo="modal"
+          cadastro={modal.cadastro}
+          id={modal.id}
+          aoConcluir={(salvou) => {
+            setModal(null)
+            if (salvou) setRecargas((n) => n + 1)
+          }}
+        />
+      )}
     </div>
   )
+}
+
+/** Troca {campo} pelo valor da linha: 'Desativar {nome}?' → 'Desativar Ana?'. */
+function trocar(texto: string, linha: Linha | null, codificar = (v: string) => v): string {
+  return texto.replace(/\{(\w+)\}/g, (_, campo: string) => codificar(String(linha?.[campo] ?? '')))
+}
+
+/** Booleano do banco vem como 1, '1' ou true conforme o driver: compara tudo como '1'/'0'. */
+function texto01(valor: unknown): string {
+  return valor === true ? '1' : valor === false ? '0' : String(valor)
 }
 
 function lerCondicoes(json: string | null): Condicao[] {

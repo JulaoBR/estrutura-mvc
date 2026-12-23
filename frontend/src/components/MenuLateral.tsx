@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { get, mensagemErro } from '../api'
+import { acharCadastro } from '../cadastros'
 import Icone from './icones'
 
 // Formato devolvido por GET /api/menu (definido em config/menu.php).
@@ -90,7 +91,7 @@ export default function MenuLateral() {
         <ul className="menu-lista">
           {encontradas.map((p, i) => (
             <li key={i}>
-              <NavLink to={p.rota} end className="menu-item menu-resultado">
+              <NavLink to={p.rota} end className={classeItem(p.rota, pathname, 'menu-resultado')}>
                 <span>{p.rotulo}</span>
                 {p.caminho.length > 0 && <small>{p.caminho.join(' › ')}</small>}
               </NavLink>
@@ -104,7 +105,20 @@ export default function MenuLateral() {
   )
 }
 
+/**
+ * Classe do link: ativo na própria rota ou num formulário de cadastro dela (ex.: "Usuários" em /usuarios/5).
+ * Não usa o prefixo da URL: /produtos não pode ficar ativo em /produtos/categorias, que é outro item.
+ */
+function classeItem(rota: string, pathname: string, extra = '') {
+  return ({ isActive }: { isActive: boolean }) => {
+    const ativo = isActive || acharCadastro(pathname)?.cadastro.rota === rota
+    return ['menu-item', extra, ativo && 'active'].filter(Boolean).join(' ')
+  }
+}
+
 function ListaMenu({ itens, nivel, chave }: { itens: ItemMenu[]; nivel: number; chave: string }) {
+  const { pathname } = useLocation()
+
   return (
     <ul className={`menu-lista menu-nivel-${nivel}`}>
       {itens.map((item, i) => (
@@ -112,7 +126,7 @@ function ListaMenu({ itens, nivel, chave }: { itens: ItemMenu[]; nivel: number; 
           {item.itens ? (
             <GrupoMenu item={item} nivel={nivel} chave={`${chave}-${i}`} />
           ) : (
-            <NavLink to={item.rota!} end className="menu-item">
+            <NavLink to={item.rota!} end className={classeItem(item.rota!, pathname)}>
               {item.icone && <Icone nome={item.icone} />}
               <span>{item.rotulo}</span>
             </NavLink>

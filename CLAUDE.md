@@ -29,11 +29,13 @@ Estrutura base de sistemas web: API PHP (JSON) em `/api/*` + SPA React (TS + Vit
 
 ## Convenções do frontend
 
-- Chamadas à API só por `get`/`post` de `frontend/src/api.ts` (já tratam CSRF, 401 e o formato `{success,data}`).
-- Erro para o usuário: `mensagemErro(erro)`.
+- Chamadas à API só por `get`/`post`/`put`/`del` de `frontend/src/api.ts` (já tratam CSRF, 401 e o formato `{success,data}`). `post`/`put`/`del` devolvem `{ dados, mensagem }`.
+- Erro para o usuário: `mensagemErro(erro)`; erros por campo (422): `errosDosCampos(erro)`. Sucesso: `avisar(mensagem)` (`components/Aviso.tsx`).
+- Janela: `components/Modal.tsx`; pergunta antes de agir: `components/Confirmar.tsx`. Não crie outros.
 - Estado de login: `useAuth()`. Estilo: classes em `styles.css` usando as variáveis CSS; sem biblioteca de UI.
 - Telas organizadas por módulo, como no backend: `src/modules/<modulo>/` (ex.: `modules/auth/Login.tsx`). Compartilhado entre módulos fica em `src/components/`.
-- Listagem: colunas em `config/grades/<nome>.php` + `Listagem::consultar('<nome>', ...)` no controller + `<Grade url>` no frontend; não crie paginação/busca/ordenação próprias.
+- Listagem: colunas em `config/grades/<nome>.php` + `Listagem::consultar('<nome>', ...)` no controller + `<Grade url>` no frontend; não crie paginação/busca/ordenação próprias. Botões: `topo` e `acoes` no `Listagem::consultar()` (com `api`, a Grade chama a rota; com `formulario`, abre o cadastro).
+- Cadastro (criar/editar): `Form<Nome>.tsx` com `Formulario`/`Campo`/`useDados` (`components/Formulario.tsx`), registrado em `src/cadastros.ts`. Tela ou modal é o `'modo'` do botão no controller (`pagina` padrão). Modelo: `modules/usuarios/FormUsuario.tsx`. Não crie formulário fora desse padrão.
 - Nova tela: arquivo no módulo, rota em `App.tsx`, item no menu em `config/menu.php` (backend; o frontend só renderiza o que vem de `GET /api/menu`).
 
 ## Comandos
@@ -42,7 +44,7 @@ Estrutura base de sistemas web: API PHP (JSON) em `/api/*` + SPA React (TS + Vit
 - API dev: `http://127.0.0.1:8083/estrutura-mvc/api/...`
 - Frontend: `cd frontend && npm run dev` (dev) / `npm run build` (gera `public/index.html` + `public/assets/`, commitados).
 - Aplicar scripts SQL pendentes: `php scripts/migrar.php` (todos os domínios) ou `APP_HOST=<dominio> php scripts/migrar.php`.
-- Novo usuário: `APP_HOST=<dominio> php scripts/criar-usuario.php <login> "<nome>" [email]`.
+- Novo usuário: pela tela `/usuarios` ou, sem acesso à tela (primeiro admin), `APP_HOST=<dominio> php scripts/criar-usuario.php <login> "<nome>" [email]`.
 - Testar a API com outro domínio: `curl -H 'Host: localhost' http://127.0.0.1:8083/estrutura-mvc/api/auth/me`.
 
 ## Documentação

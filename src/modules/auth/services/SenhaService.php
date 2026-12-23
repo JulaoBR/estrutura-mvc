@@ -11,8 +11,9 @@ use src\modules\auth\models\Usuario;
 use Throwable;
 
 /**
- * "Esqueci minha senha": envia um link com token por e-mail e troca a senha com esse token.
- * O banco guarda só o hash do token; o link vale por VALIDADE_MINUTOS e uma única vez.
+ * Link com token por e-mail para criar a senha: pedido pelo próprio usuário ("Esqueci minha senha")
+ * ou enviado pela tela de usuários (enviarLink). O banco guarda só o hash do token;
+ * o link vale por VALIDADE_MINUTOS e uma única vez.
  */
 class SenhaService
 {
@@ -42,33 +43,28 @@ class SenhaService
         $usuarios = Usuario::query()->where('email', $email)->where('ativo', true)->get();
 
         foreach ($usuarios as $usuario) {
-            $pedidos = DB::table('senha_recuperacoes')
-                ->where('usuario_id', $usuario['id'])
-                ->where('criado_em', '>=', $desde)
-                ->count();
-
-            if ($pedidos >= self::MAX_PEDIDOS) {
+            if (self::pedidosRecentes($usuario['id']) >= self::MAX_PEDIDOS) {
                 sys_security("Recuperação de senha ignorada (excesso de pedidos): {$usuario['login']}");
                 continue;
             }
 
-            $token = bin2hex(random_bytes(32));
-            DB::table('senha_recuperacoes')->insert([
-                'usuario_id' => $usuario['id'],
-                'token_hash' => hash('sha256', $token),
-                'ip' => $ip,
-                'expira_em' => date('Y-m-d H:i:s', time() + self::VALIDADE_MINUTOS * 60),
-                'criado_em' => date('Y-m-d H:i:s'),
-            ]);
-
             // Falha no SMTP vai para o log; a resposta continua igual para não revelar o cadastro.
-            try {
-                Mail::send($email, 'Redefinição de senha', self::corpoEmail($usuario, $token));
-                sys_security("Link de redefinição de senha enviado: {$usuario['login']}");
-            } catch (Throwable $e) {
-                log_exception($e);
-            }
+            self::enviar($usuario, $ip, convite: false);
         }
+    }
+
+    /**
+     * Link de "definir senha" enviado pela tela de usuários (usuário ativo e com e-mail).
+     * Devolve false se o e-mail não saiu (o erro fica no log).
+     */
+    public static function enviarLink(array $usuario, string $ip): bool
+    {
+        if (self::pedidosRecentes($usuario['id']) >= self::MAX_PEDIDOS) {
+            throw new HttpException('Já foram enviados ' . self::MAX_PEDIDOS . ' links para este usuário nos últimos '
+                . self::JANELA_MINUTOS . ' minutos. Aguarde e tente novamente.', 429);
+        }
+
+        return self::enviar($usuario, $ip, convite: true);
     }
 
     public static function redefinir(string $token, string $senha): void
@@ -99,18 +95,57 @@ class SenhaService
         sys_security("Senha redefinida pelo link de recuperação: {$usuario['login']}");
     }
 
-    private static function corpoEmail(array $usuario, string $token): string
+    private static function pedidosRecentes(int|string $usuarioId): int
+    {
+        return DB::table('senha_recuperacoes')
+            ->where('usuario_id', $usuarioId)
+            ->where('criado_em', '>=', date('Y-m-d H:i:s', time() - self::JANELA_MINUTOS * 60))
+            ->count();
+    }
+
+    /** Grava o token e envia o e-mail. $convite: enviado pelo administrador, e não pedido pelo usuário. */
+    private static function enviar(array $usuario, string $ip, bool $convite): bool
+    {
+        $token = bin2hex(random_bytes(32));
+        DB::table('senha_recuperacoes')->insert([
+            'usuario_id' => $usuario['id'],
+            'token_hash' => hash('sha256', $token),
+            'ip' => $ip,
+            'expira_em' => date('Y-m-d H:i:s', time() + self::VALIDADE_MINUTOS * 60),
+            'criado_em' => date('Y-m-d H:i:s'),
+        ]);
+
+        try {
+            Mail::send($usuario['email'], $convite ? 'Defina sua senha' : 'Redefinição de senha', self::corpoEmail($usuario, $token, $convite));
+        } catch (Throwable $e) {
+            log_exception($e);
+            return false;
+        }
+
+        sys_security(($convite ? 'Link para definir senha enviado' : 'Link de redefinição de senha enviado') . ": {$usuario['login']}");
+
+        return true;
+    }
+
+    private static function corpoEmail(array $usuario, string $token, bool $convite): string
     {
         $link = self::urlSistema() . '/redefinir-senha?token=' . $token;
         $nome = htmlspecialchars($usuario['nome']);
         $login = htmlspecialchars($usuario['login']);
         $sistema = htmlspecialchars((string) Config::get('APP_NAME', 'Sistema'));
 
+        $pedido = $convite
+            ? "<p>Você tem acesso ao $sistema com o login <strong>$login</strong>.</p>"
+            : "<p>Recebemos um pedido para redefinir a senha do login <strong>$login</strong> no $sistema.</p>";
+        $rodape = $convite
+            ? '<p>Se o link expirar, peça um novo ao administrador ou use "Esqueci minha senha" na tela de login.</p>'
+            : '<p>Se não foi você, ignore este e-mail: sua senha continua a mesma.</p>';
+
         return "<p>Olá, $nome.</p>"
-            . "<p>Recebemos um pedido para redefinir a senha do login <strong>$login</strong> no $sistema.</p>"
-            . "<p><a href=\"$link\">Clique aqui para criar uma nova senha</a></p>"
+            . $pedido
+            . "<p><a href=\"$link\">Clique aqui para criar " . ($convite ? 'sua senha' : 'uma nova senha') . '</a></p>'
             . '<p>O link vale por ' . self::VALIDADE_MINUTOS . ' minutos e só pode ser usado uma vez.</p>'
-            . '<p>Se não foi você, ignore este e-mail: sua senha continua a mesma.</p>';
+            . $rodape;
     }
 
     /** Endereço do sistema para o link: APP_URL do .env ou, sem ele, o da própria requisição. */

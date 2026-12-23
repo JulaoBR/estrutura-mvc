@@ -1,6 +1,6 @@
 import Grade from '../../components/Grade'
 
-// Colunas e filtros: config/grades/usuarios.php (backend).
+// Colunas e filtros: config/grades/usuarios.php. Botões (Novo, Editar...): UsuarioController::index (backend).
 export default function Usuarios() {
   return (
     <>

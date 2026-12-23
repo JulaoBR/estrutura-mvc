@@ -25,7 +25,7 @@ Um middleware é uma classe com o método `handle(Request $request): void`. Para
 
 | Apelido | Classe | Faz |
 |---|---|---|
-| `auth` | `core\middleware\AuthMiddleware` | exige usuário logado; caso contrário, 401 |
+| `auth` | `core\middleware\AuthMiddleware` | exige usuário logado **e ativo** (conferido no banco a cada requisição); caso contrário, encerra a sessão e responde 401 |
 | `csrf` | `core\middleware\CsrfMiddleware` | confere o header `X-XSRF-TOKEN`; caso contrário, 403 |
 | `permissao:<nome>` | `core\middleware\PermissaoMiddleware` | exige a permissão no perfil do usuário (ou `*`); caso contrário, 403 e registro no log de segurança |
 
@@ -145,6 +145,41 @@ public function index(Request $request): void
 - Para restringir os registros (ex.: só os do usuário), aplique o `where` na consulta base: `Pedido::where('usuario_id', $id)`.
 - Sem regra de negócio, o controller chama o `Listagem` direto, sem service.
 
+#### Botões (`acoes` e `topo`)
+
+```php
+Listagem::consultar('usuarios', Usuario::query(), $request, opcoes: [...],
+    topo: [
+        ['acao' => 'novo', 'rotulo' => 'Novo usuário', 'formulario' => '/usuarios/novo'],
+    ],
+    acoes: [
+        ['acao' => 'editar', 'rotulo' => 'Editar', 'formulario' => '/usuarios/{id}'],                  // abre como tela
+        // ['acao' => 'editar', 'rotulo' => 'Editar', 'formulario' => '/usuarios/{id}', 'modo' => 'modal'],
+        ['acao' => 'desativar', 'rotulo' => 'Desativar', 'api' => 'PUT /usuarios/{id}/desativar',
+         'confirmar' => 'Desativar {nome}?', 'se' => ['ativo' => 1]],
+    ],
+);
+```
+
+- `acoes`: botões por linha, na última coluna ("Ações").
+- `topo`: botões acima da grade, à direita (ex.: "Novo"). Não têm linha, então não aceitam `{campo}` nem `se`.
+
+| Chave | Obrigatória | Para quê |
+|---|---|---|
+| `acao` | sim | nome do botão (identifica o botão na tela) |
+| `rotulo` | sim | texto do botão |
+| `api` | `api` **ou** `formulario` | `POST`, `PUT` ou `DELETE` + caminho. A própria `<Grade>` chama, mostra a mensagem da resposta e recarrega a página atual |
+| `confirmar` | não | só com `api`: pergunta antes de executar |
+| `formulario` | `api` **ou** `formulario` | caminho da tela de cadastro no frontend, ex.: `/usuarios/{id}` ou `/usuarios/novo`. O formulário precisa estar registrado em `frontend/src/cadastros.ts` ([FRONTEND.md](FRONTEND.md#telas-de-cadastro)) |
+| `modo` | não | só com `formulario`: `pagina` (padrão) abre o formulário no lugar da grade, mantendo o menu; `modal` abre por cima da grade |
+| `se` | não | `['campo' => valor]`: o botão só aparece nas linhas com esse valor (booleano: `1`/`0`) |
+
+- `{campo}` em `api`, `formulario` e `confirmar` é trocado pelo valor da linha.
+- Os campos usados em `{campo}` e em `se` saem do banco mesmo que a grade (do cliente) não tenha a coluna.
+- Os botões vão na `definicao` (`definicao.acoes` e `definicao.topo`, com `modo` já preenchido). Erro de formato é erro de programação (500, com a posição no log), ex.: `Listagem: acoes[0]: informe 'api' (chamada à API) ou 'formulario' (tela de cadastro), um dos dois.`
+- Trocar `modo` entre `pagina` e `modal` muda só o controller: não precisa de novo build.
+- O botão só chama a rota ou abre a tela: a permissão e as regras (ex.: não desativar o próprio usuário) ficam na rota e no service.
+
 ### Requisição e resposta
 
 | Parâmetro | Exemplo | Regra |
@@ -193,7 +228,8 @@ Ao abrir a tela, há **uma única requisição** (`definicao=1`) com a definiç�
 | 404 | rota ou registro não encontrado |
 | 405 | rota existe, mas com outro método |
 | 422 | dados inválidos (`errors` por campo) |
-| 429 | excesso de tentativas (login) |
+| 429 | excesso de tentativas (login, links de senha) |
+| 503 | serviço externo falhou, ex.: o e-mail não saiu (o detalhe vai para o log) |
 | 500 | erro inesperado; detalhes só no log. Com `APP_DEBUG=true`, a mensagem real aparece na resposta |
 
 ## Erros: sem try/catch no controller
@@ -223,4 +259,11 @@ Use try/catch só quando for **tratar** o erro de verdade, por exemplo tentar ou
 | POST | `/api/auth/redefinir-senha` | pública | `{ token, senha }` → troca a senha (mínimo 8 caracteres) |
 | GET | `/api/menu` | logado | menu lateral (`config/menu.php` ou o do cliente), só com os itens que o usuário pode ver |
 | GET | `/api/home` | logado | dados da tela inicial |
-| GET | `/api/usuarios` | `usuarios` | listagem de usuários ([Listagens](#listagens), grade `config/grades/usuarios.php`) |
+| GET | `/api/usuarios` | `usuarios` | listagem de usuários ([Listagens](#listagens), grade `config/grades/usuarios.php`), com os botões Editar, Enviar link, Desativar e Ativar |
+| GET | `/api/usuarios/perfis` | `usuarios` | `[{ id, nome }]` para o campo Perfil do formulário |
+| GET | `/api/usuarios/{id}` | `usuarios` | um usuário (sem a senha) |
+| POST | `/api/usuarios` | `usuarios` | `{ nome, login, email, perfil_id }` → cria **sem senha** e envia o link para definir a senha. E-mail obrigatório. Se o e-mail não sair, o usuário é criado assim mesmo e a mensagem avisa |
+| PUT | `/api/usuarios/{id}` | `usuarios` | `{ nome, login, email, perfil_id }`. Login único (sem diferenciar maiúsculas). Ninguém muda o próprio perfil |
+| PUT | `/api/usuarios/{id}/desativar` | `usuarios` | bloqueia o login, e a sessão aberta cai na próxima requisição. Ninguém desativa a si mesmo |
+| PUT | `/api/usuarios/{id}/ativar` | `usuarios` | libera o acesso de novo |
+| POST | `/api/usuarios/{id}/enviar-link` | `usuarios` | envia o link de "definir senha" (usuário ativo e com e-mail; até 3 em 15 min; 503 se o e-mail falhar) |

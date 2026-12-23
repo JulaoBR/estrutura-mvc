@@ -20,13 +20,14 @@ Vale para todos os itens a regra do projeto: nada é criado sem uso real (ver [C
 - Menu de até 3 níveis vindo do backend, com pesquisa.
 - Menu do usuário e perfil (só leitura).
 - Perfis e permissões: middleware `permissao:<nome>` nas rotas e filtro do menu.
-- Listagem padrão (`Listagem::consultar()` + `<Grade>`): busca, condições, ordenação e até 2000 linhas por página.
+- Listagem padrão (`Listagem::consultar()` + `<Grade>`): busca, condições, ordenação, até 2000 linhas por página e botões por linha.
+- Cadastro de usuários na tela: criar, editar, ativar, desativar e enviar o link de "definir senha".
+- Padrão de telas de cadastro (`components/Formulario.tsx` + `src/cadastros.ts`): o formulário abre como tela ou modal, conforme o botão no controller.
+- Componentes `Modal`, `Confirmar` e `avisar()`; `get`, `post`, `put` e `del` no `api.ts`.
 - Notificações no frontend, ainda com dados de exemplo.
 
 **O que falta:**
 
-- A tela de usuários só consulta. Criar e editar ainda é pelo `scripts/criar-usuario.php`.
-- O `api.ts` só tem `get` e `post`, sem `put` nem `delete`.
 - Uma rota inexistente redireciona para o início, em vez de mostrar uma página de "não encontrada".
 - O perfil não permite trocar a senha.
 - Não há testes automatizados.
@@ -82,7 +83,7 @@ Estes itens destravam os das fases seguintes.
 - Ao abrir a tela, uma única requisição traz a definição, as opções e os dados. Ver [API.md](API.md#listagens) e [FRONTEND.md](FRONTEND.md#grade-listagens).
 - `GET /api/usuarios` com `permissao:usuarios`; tela `/usuarios` no grupo "Administração" do menu.
 
-#### [ ] 3b. Cadastro
+#### [x] 3b. Cadastro
 
 **O que a tela faz:**
 
@@ -109,12 +110,20 @@ Estes itens destravam os das fases seguintes.
 
     - O backend remove os botões cuja `permissao` o usuário não tem.
     - Um botão com `api` é executado pela própria `<Grade>`: confirmação, chamada ajax e recarga da página atual.
-    - Um botão sem `api` chama `onAcao(acao, linha)` da tela (abrir modal, navegar).
+    - Um botão com `formulario` abre a tela de cadastro, como tela ou modal (`modo`). Ver o padrão em [FRONTEND.md](FRONTEND.md#telas-de-cadastro).
     - `se` mostra o botão só nas linhas em que o campo tem aquele valor.
   - componentes reutilizáveis em `frontend/src/components/`:
     - **Modal**;
     - **Confirmar** ("Deseja desativar?");
     - **Aviso**, a mensagem rápida "Salvo com sucesso".
+
+**Como ficou:**
+
+- O usuário novo nasce sem senha conhecida, e o link de "definir senha" vai para o e-mail, que por isso é obrigatório no cadastro.
+- Ninguém desativa a si mesmo nem muda o próprio perfil.
+- Usuário desativado perde a sessão aberta na hora: o `AuthMiddleware` confere `ativo` no banco a cada requisição.
+- O formulário virou padrão de cadastro: abre no lugar da grade (`/usuarios/novo`, `/usuarios/5`), mantendo o menu, ou num modal. Quem decide é o `'modo'` do botão no controller. Cancelar e Salvar voltam para a grade com a mesma consulta, e Cancelar com alterações pergunta antes. Ver [FRONTEND.md](FRONTEND.md#telas-de-cadastro).
+- **Ficaram para quando houver uso real** o hook `usePermissao()` e a chave `permissao` nos botões. Hoje, tudo na tela exige a mesma permissão da rota (`usuarios`), então nenhum dos dois esconderia nada. Eles entram junto com a primeira tela que tiver botões com permissões diferentes.
 
 ### [ ] 4. Meu perfil completo
 

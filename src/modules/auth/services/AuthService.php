@@ -56,12 +56,24 @@ class AuthService
         Session::destroy();
     }
 
-    /** Usuário da sessão com a lista de permissões do seu perfil, ou null. */
+    /**
+     * Usuário da sessão com a lista de permissões do seu perfil, ou null.
+     * Lido do banco a cada requisição: um usuário desativado (ou removido) perde a sessão na hora.
+     */
     public static function usuarioLogado(): ?array
     {
-        $usuario = empty($_SESSION['user_id']) ? null : Usuario::find($_SESSION['user_id']);
+        if (empty($_SESSION['user_id'])) {
+            return null;
+        }
 
-        return $usuario ? $usuario + ['permissoes' => self::permissoes()] : null;
+        $usuario = Usuario::find($_SESSION['user_id']);
+        if (!$usuario || !$usuario['ativo']) {
+            sys_security("Sessão encerrada: usuário #{$_SESSION['user_id']} desativado ou removido");
+            Session::destroy();
+            return null;
+        }
+
+        return $usuario + ['permissoes' => self::permissoes()];
     }
 
     /**

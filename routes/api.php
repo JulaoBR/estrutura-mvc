@@ -27,4 +27,12 @@ $router->get('/api/menu', [MenuController::class, 'index']);
 $router->get('/api/home', [HomeController::class, 'index']);
 
 // Usuários
-$router->get('/api/usuarios', [UsuarioController::class, 'index'], ['auth', 'permissao:usuarios']);
+$usuarios = ['auth', 'permissao:usuarios'];
+$router->get('/api/usuarios', [UsuarioController::class, 'index'], $usuarios);
+$router->get('/api/usuarios/perfis', [UsuarioController::class, 'perfis'], $usuarios); // antes de {id}
+$router->get('/api/usuarios/{id}', [UsuarioController::class, 'show'], $usuarios);
+$router->post('/api/usuarios', [UsuarioController::class, 'store'], $usuarios);
+$router->put('/api/usuarios/{id}', [UsuarioController::class, 'update'], $usuarios);
+$router->put('/api/usuarios/{id}/ativar', [UsuarioController::class, 'ativar'], $usuarios);
+$router->put('/api/usuarios/{id}/desativar', [UsuarioController::class, 'desativar'], $usuarios);
+$router->post('/api/usuarios/{id}/enviar-link', [UsuarioController::class, 'enviarLink'], $usuarios);

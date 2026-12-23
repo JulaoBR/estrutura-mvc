@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../modules/auth/AuthContext'
 import Avatar from './Avatar'
+import Avisos from './Aviso'
 import Notificacoes from '../modules/notificacoes/Notificacoes'
 import MenuLateral from './MenuLateral'
 import { useSuspenso } from './useSuspenso'
@@ -79,6 +80,8 @@ export default function Layout() {
       <main className="conteudo">
         <Outlet />
       </main>
+
+      <Avisos />
     </div>
   )
 }

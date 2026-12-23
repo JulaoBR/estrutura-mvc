@@ -140,6 +140,17 @@ Depois, registre a tela:
 - **Rota:** em `App.tsx`, `<Route path="produtos" element={<Produtos />} />`, dentro do `Layout`.
 - **Menu:** em `config/menu.php`, adicione `['rotulo' => 'Produtos', 'rota' => '/produtos', 'icone' => 'caixa']`.
 
+**Criar e editar** (modelo: tela de usuários):
+
+1. `modules/produtos/FormProduto.tsx` com `Formulario`, `Campo` e `useDados` ([FRONTEND.md](FRONTEND.md#telas-de-cadastro)).
+2. Registro em `src/cadastros.ts`: `{ rota: '/produtos', formulario: FormProduto, titulos: ['Novo produto', 'Editar produto'] }`. As rotas `/produtos/novo` e `/produtos/:id` saem sozinhas.
+3. Botões no `index()` do controller ([API.md](API.md#botões-acoes-e-topo)):
+   ```php
+   topo: [['acao' => 'novo', 'rotulo' => 'Novo produto', 'formulario' => '/produtos/novo']],
+   acoes: [['acao' => 'editar', 'rotulo' => 'Editar', 'formulario' => '/produtos/{id}']],  // 'modo' => 'modal' para abrir por cima
+   ```
+4. Rotas da API `GET /api/produtos/{id}`, `POST /api/produtos` e `PUT /api/produtos/{id}`.
+
 ## 7. Checklist
 
 - [ ] SQL criado para SQLite, MySQL **e** PostgreSQL, e aplicado com `php scripts/migrar.php`

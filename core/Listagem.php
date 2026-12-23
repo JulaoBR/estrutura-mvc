@@ -14,6 +14,10 @@ use RuntimeException;
  *
  * Response::ok(Listagem::consultar('usuarios', Usuario::query(), $request,
  *     opcoes: ['perfil_id' => fn () => DB::select('SELECT id AS valor, nome AS rotulo FROM perfis ORDER BY nome')],
+ *     topo: [['acao' => 'novo', 'rotulo' => 'Novo usuário', 'formulario' => '/usuarios/novo']],
+ *     acoes: [['acao' => 'editar', 'rotulo' => 'Editar', 'formulario' => '/usuarios/{id}'],
+ *             ['acao' => 'desativar', 'rotulo' => 'Desativar', 'api' => 'PUT /usuarios/{id}/desativar',
+ *              'confirmar' => 'Desativar {nome}?', 'se' => ['ativo' => 1]]],
  * ));
  *
  * Query string: pagina, porPagina (até 2000), busca, ordem ('nome' ou '-nome'),
@@ -44,8 +48,12 @@ class Listagem
      * @param string $grade nome do arquivo em config/grades/ (sem .php)
      * @param array<string, callable> $opcoes campo => função que devolve [['valor' => .., 'rotulo' => ..]];
      *        obrigatória para cada coluna 'lista'; só roda quando a definição é pedida
+     * @param array $acoes botões por linha: acao, rotulo e api ('PUT /caminho/{id}', com confirmar opcional)
+     *        ou formulario ('/usuarios/{id}', com modo 'pagina' ou 'modal'); se (['campo' => valor]) mostra
+     *        o botão só nas linhas com esse valor. Ver docs/API.md#botões-acoes-e-topo
+     * @param array $topo botões acima da grade (ex.: "Novo"), no mesmo formato, sem {campo} nem se
      */
-    public static function consultar(string $grade, QueryBuilder $query, Request $request, array $opcoes = []): array
+    public static function consultar(string $grade, QueryBuilder $query, Request $request, array $opcoes = [], array $acoes = [], array $topo = []): array
     {
         $definicao = self::definicao($grade);
         $colunas = array_column($definicao['colunas'], null, 'campo');
@@ -56,7 +64,10 @@ class Listagem
             }
         }
 
-        $query->select(...array_unique(['id', ...array_keys($colunas)]));
+        // Campos que os botões usam ({nome}, 'se') saem do banco mesmo se a grade do cliente não tiver a coluna.
+        [$acoes, $campos] = self::botoes($acoes, 'acoes', porLinha: true);
+        [$topo] = self::botoes($topo, 'topo', porLinha: false);
+        $query->select(...array_unique(['id', ...array_keys($colunas), ...$campos]));
 
         $pagina = self::inteiro($request, 'pagina', 1, PHP_INT_MAX, 1);
         $porPagina = self::inteiro($request, 'porPagina', 1, QueryBuilder::MAX_POR_PAGINA, self::POR_PAGINA);
@@ -100,7 +111,67 @@ class Listagem
             }
         }
 
+        $definicao['acoes'] = $acoes;
+        $definicao['topo'] = $topo;
+
         return ['definicao' => $definicao] + $resultado;
+    }
+
+    /**
+     * Valida os botões (erro de programação vira exceção), preenche 'modo' => 'pagina' nos que abrem
+     * formulário e devolve [botões, campos que eles leem da linha]. Os do topo não leem linha.
+     */
+    private static function botoes(array $botoes, string $onde, bool $porLinha): array
+    {
+        $campos = [];
+        foreach ($botoes as $i => &$b) {
+            $erro = fn (string $msg) => new RuntimeException("Listagem: {$onde}[$i]: $msg");
+
+            if (!is_array($b) || array_diff(array_keys($b), ['acao', 'rotulo', 'api', 'confirmar', 'formulario', 'modo', 'se'])) {
+                throw $erro('use só as chaves acao, rotulo, api, confirmar, formulario, modo e se.');
+            }
+            if (!is_string($b['acao'] ?? null) || !is_string($b['rotulo'] ?? null) || $b['rotulo'] === '') {
+                throw $erro("'acao' e 'rotulo' são obrigatórios.");
+            }
+            if (isset($b['api']) === isset($b['formulario'])) {
+                throw $erro("informe 'api' (chamada à API) ou 'formulario' (tela de cadastro), um dos dois.");
+            }
+            if (isset($b['api']) && !preg_match('#^(POST|PUT|DELETE) /\S+$#', (string) $b['api'])) {
+                throw $erro("'api' precisa ser 'POST|PUT|DELETE /caminho', ex.: 'PUT /usuarios/{id}/desativar'.");
+            }
+            if (isset($b['formulario']) && !preg_match('#^/\S+$#', (string) $b['formulario'])) {
+                throw $erro("'formulario' precisa ser o caminho da tela, ex.: '/usuarios/{id}' ou '/usuarios/novo'.");
+            }
+            if (isset($b['formulario'])) {
+                $b['modo'] ??= 'pagina';
+                if (!in_array($b['modo'], ['pagina', 'modal'], true)) {
+                    throw $erro("'modo' precisa ser 'pagina' ou 'modal'.");
+                }
+            } elseif (isset($b['modo'])) {
+                throw $erro("'modo' só vale com 'formulario'.");
+            }
+            if (isset($b['confirmar']) && !isset($b['api'])) {
+                throw $erro("'confirmar' só vale com 'api'.");
+            }
+            if (isset($b['se']) && (!is_array($b['se']) || array_filter($b['se'], fn ($v) => !is_scalar($v)))) {
+                throw $erro("'se' precisa ser ['campo' => valor].");
+            }
+
+            preg_match_all('/\{(\w+)\}/', ($b['api'] ?? '') . ' ' . ($b['formulario'] ?? '') . ' ' . ($b['confirmar'] ?? ''), $marcas);
+            $lidos = [...$marcas[1], ...array_keys($b['se'] ?? [])];
+            if ($lidos && !$porLinha) {
+                throw $erro("botão do topo não tem linha: sem {campo} e sem 'se'.");
+            }
+            $campos = [...$campos, ...$lidos];
+        }
+
+        foreach ($campos as $campo) {
+            if (!preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/', (string) $campo)) {
+                throw new RuntimeException("Listagem: campo inválido nos botões: $campo");
+            }
+        }
+
+        return [$botoes, $campos];
     }
 
     /** Lê e valida config/grades/<nome>.php. Erro no arquivo vira exceção com a posição (vai para o log). */

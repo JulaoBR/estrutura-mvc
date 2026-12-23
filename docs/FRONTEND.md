@@ -12,7 +12,8 @@ frontend/
 └── src/
     ├── main.tsx            BrowserRouter + AuthProvider
     ├── App.tsx             rotas: deslogado (login) x logado (layout)
-    ├── api.ts              get/post, mensagemErro, tratamento de 401
+    ├── cadastros.ts        registro dos formulários de cadastro (gera as rotas /<rota>/novo e /<rota>/:id)
+    ├── api.ts              get/post/put/del, mensagemErro, errosDosCampos, tratamento de 401
     ├── styles.css          variáveis e estilos
     ├── components/         usados por mais de um módulo
     │   ├── Layout.tsx      topo (menu do usuário) + menu lateral + conteúdo
@@ -21,13 +22,17 @@ frontend/
     │   ├── useSuspenso.ts  abrir/fechar dos menus suspensos do topo
     │   ├── Grade.tsx       listagem padrão: busca, filtros, ordenação, paginação
     │   ├── FiltroAvancado.tsx  montador de condições da Grade
+    │   ├── Formulario.tsx  padrão de cadastro: AbrirFormulario, TelaFormulario, Formulario, Campo, useDados
+    │   ├── Modal.tsx       janela sobre a tela (<dialog>)
+    │   ├── Confirmar.tsx   "Deseja desativar?", em cima do Modal
+    │   ├── Aviso.tsx       avisar('Salvo.'): mensagem rápida no canto; <Avisos /> no Layout
     │   └── Avatar.tsx      círculo com as iniciais do usuário
     └── modules/            mesmos módulos do backend (src/modules/)
         ├── auth/           AuthContext, Login, EsqueciSenha, RedefinirSenha, TelaAcesso, CampoSenha
         ├── home/           Home.tsx
         ├── notificacoes/   Notificacoes.tsx (sino no topo)
         ├── perfil/         Perfil.tsx
-        └── usuarios/       Usuarios.tsx (listagem)
+        └── usuarios/       Usuarios.tsx (listagem), FormUsuario.tsx (criar/editar)
 ```
 
 - Cada módulo é uma pasta em `src/modules/<modulo>/`, com o mesmo nome do módulo no backend quando houver API.
@@ -49,21 +54,23 @@ npm run build   # checa tipos (tsc), limpa public/assets/ e gera public/index.ht
 ## Chamando a API
 
 ```ts
-import { get, post, mensagemErro } from '../api'
+import { get, post, put, del, mensagemErro, errosDosCampos } from '../api'
 
-const produtos = await get<Produto[]>('/produtos')
-const criado = await post<Produto>('/produtos', { nome, preco })
+const produtos = await get<Produto[]>('/produtos')                     // só o data
+const { dados, mensagem } = await post<Produto>('/produtos', { nome })  // data + message
+await put(`/produtos/${id}`, { nome })
+await del(`/produtos/${id}`)
 
-try { ... } catch (e) { setErro(mensagemErro(e)) }   // mensagem do backend, pronta para exibir
+try { ... } catch (e) {
+  setErro(mensagemErro(e))       // mensagem do backend, pronta para exibir
+  setErros(errosDosCampos(e))    // 422: { campo: 'mensagem' }, para mostrar embaixo de cada campo
+}
 ```
 
-O que `get` e `post` já fazem:
-
-- devolvem só o `data` da resposta;
-- enviam o cookie de sessão e o header CSRF (o axios faz isso sozinho na mesma origem);
-- num 401 fora de `/auth/*`, disparam o evento `sessao-expirada`, que o `AuthContext` usa para voltar ao login.
-
-Para PUT ou DELETE, siga o mesmo padrão em `api.ts` **quando a primeira tela precisar**.
+- `get` devolve só o `data` da resposta.
+- `post`, `put` e `del` devolvem `{ dados, mensagem }`: a `mensagem` do backend ("Usuário salvo.") vai direto para o `avisar()`.
+- Todos enviam o cookie de sessão e o header CSRF (o axios faz isso sozinho na mesma origem).
+- Num 401 fora de `/auth/*`, disparam o evento `sessao-expirada`, que o `AuthContext` usa para voltar ao login.
 
 ## Autenticação
 
@@ -195,9 +202,102 @@ Toda listagem usa o `<Grade>` (`components/Grade.tsx`). A tela só informa a URL
 - Mudar a busca, os filtros, a ordem ou o tamanho da página volta para a página 1.
 - Como o estado fica na URL, use uma `<Grade>` por tela.
 
+### Botões
+
+Os botões vêm do controller (`acoes` e `topo`, ver [API.md](API.md#botões-acoes-e-topo)). A tela não escreve nada além de `<Grade url="/usuarios" />`.
+
+- **Com `api`:** a `<Grade>` abre o `Confirmar` (se houver `confirmar`), chama a rota, mostra a mensagem com `avisar()` e recarrega a página atual. Um erro aparece como aviso vermelho.
+- **Com `formulario`:** abre a tela de cadastro ([abaixo](#telas-de-cadastro)), como tela (`modo: 'pagina'`) ou modal (`modo: 'modal'`).
+- `se` esconde o botão nas linhas que não têm o valor (ex.: "Ativar" só nas inativas).
+- Os botões do `topo` aparecem à direita, acima da grade.
+
+## Telas de cadastro
+
+Todo criar/editar segue o mesmo padrão (`components/Formulario.tsx`). O **mesmo** formulário abre de duas formas, e quem escolhe é o botão no controller:
+
+| `modo` | Onde abre | Ao cancelar ou salvar |
+|---|---|---|
+| `pagina` (padrão) | no lugar da grade, dentro da área de conteúdo; menu e topo continuam. URL `/usuarios/novo` ou `/usuarios/5` | volta para a grade **com a mesma consulta** (página, busca, filtros, ordem), com os dados recarregados |
+| `modal` | por cima da grade; a URL não muda | fecha; ao salvar, recarrega a página atual da grade |
+
+A troca de tela é feita pelo React Router: só o conteúdo de `<main className="conteudo">` muda, sem recarregar a página, e os dados vêm por `get()`.
+
+### 1. Registre o formulário em `src/cadastros.ts`
+
+```ts
+export const CADASTROS: Cadastro[] = [
+  { rota: '/usuarios', formulario: FormUsuario, titulos: ['Novo usuário', 'Editar usuário'] },
+]
+```
+
+As rotas `/usuarios/novo` (id `null`) e `/usuarios/:id` são criadas sozinhas em `App.tsx`. No menu, "Usuários" continua destacado enquanto o formulário está aberto.
+
+### 2. Escreva o formulário: `modules/<modulo>/Form<Nome>.tsx`
+
+```tsx
+export default function FormUsuario({ id }: { id: string | null }) {
+  const { dados, carregar, alterar } = useDados<Dados>(id ? null : VAZIO)
+  const [erro, setErro] = useState('')
+
+  useEffect(() => {
+    if (id) get<Dados>(`/usuarios/${id}`).then(carregar).catch((e) => setErro(mensagemErro(e)))
+  }, [id])
+
+  return (
+    <Formulario carregando={!dados} erro={erro}
+                salvar={() => (id ? put(`/usuarios/${id}`, dados) : post('/usuarios', dados))}>
+      {dados && (
+        <Campo nome="nome" rotulo="Nome">
+          <input value={dados.nome} onChange={(e) => alterar('nome', e.target.value)} />
+        </Campo>
+      )}
+    </Formulario>
+  )
+}
+```
+
+- **`useDados(inicial)`:** guarda os dados e o original (o que veio do banco). `carregar(d)` define os dois e `alterar(campo, valor)` muda um campo. Ao alterar um campo, o erro dele some.
+- **`<Formulario>`:** desenha o `<form>` com **Cancelar** e **Salvar**. Enquanto `carregando`, mostra "Carregando…" (ou o `erro`) e um botão Voltar.
+  - No sucesso de `salvar()`, mostra a mensagem do backend com `avisar()` e volta para a grade.
+  - No erro, mostra a mensagem no `alerta-erro` e manda os erros do 422 para cada `<Campo>`.
+- **`<Campo nome rotulo dica>`:** rótulo + campo. Embaixo, mostra o erro do backend para `nome` ou, sem erro, a `dica`.
+- **Alterações não salvas:** Cancelar, o X e o Esc perguntam "Descartar as alterações?". Clicar no menu ou no Voltar do navegador sai sem perguntar.
+- Na tela, o título (`titulos` do registro) fica no `<h1>`. No modal, fica no título da janela.
+- F5 ou link direto em `/usuarios/5` abrem o formulário. Sem ter passado pela grade, Cancelar leva a `/usuarios`.
+
+### 3. Botões no controller
+
+```php
+topo: [['acao' => 'novo', 'rotulo' => 'Novo usuário', 'formulario' => '/usuarios/novo']],
+acoes: [['acao' => 'editar', 'rotulo' => 'Editar', 'formulario' => '/usuarios/{id}']],   // + 'modo' => 'modal'
+```
+
+## Modal, Confirmar e Aviso
+
+Os formulários já usam esses componentes por dentro. Use direto só fora do padrão de cadastro.
+
+```tsx
+import Modal from '../../components/Modal'
+import Confirmar from '../../components/Confirmar'
+import { avisar } from '../../components/Aviso'
+
+{aberto && <Modal titulo="Detalhes" onFechar={() => setAberto(false)}>...</Modal>}
+
+{perguntando && <Confirmar mensagem="Desativar Ana?" rotulo="Desativar"
+                  onConfirmar={async () => { await put(...); setPerguntando(false) }}
+                  onCancelar={() => setPerguntando(false)} />}
+
+avisar('Usuário salvo.')               // verde, some em 4 s
+avisar(mensagemErro(e), 'erro')        // vermelho
+```
+
+- **Modal:** usa o `<dialog>` do navegador, que prende o foco e escurece o fundo. Esc ou o X chamam `onFechar`. Ao fechar, o foco volta para o botão que abriu. Renderize só quando estiver aberto.
+- **Confirmar:** enquanto o `onConfirmar` roda, os botões ficam desabilitados ("Aguarde…").
+- **Aviso:** `avisar()` funciona em qualquer tela. O `<Avisos />` já está no `Layout`.
+
 ## Estilo
 
 - CSS próprio em `styles.css`, sem biblioteca de UI.
 - Cores, raio, sombra e medidas ficam nas variáveis do `:root`. Para mudar a identidade visual, mude as variáveis.
-- Classes reutilizáveis: `card`, `campo`, `btn-primario`, `btn-icone`, `link-botao`, `avatar`, `alerta-erro`, `alerta-sucesso`, `link`, `campo-check`, `texto-suave`, `grade-cards`, `btn-secundario`.
+- Classes reutilizáveis: `card`, `campo` (com `campo-erro` e `campo-dica` embaixo), `btn-primario`, `btn-icone`, `link-botao`, `avatar`, `alerta-erro`, `alerta-sucesso`, `link`, `campo-check`, `texto-suave`, `grade-cards`, `btn-secundario`, `rodape-acoes` (Cancelar + ação principal, à direita).
 - Crie uma classe nova só quando nenhuma existente servir.

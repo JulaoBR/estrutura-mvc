@@ -1,6 +1,8 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { useAuth } from './modules/auth/AuthContext'
 import Layout from './components/Layout'
+import { TelaFormulario } from './components/Formulario'
+import { CADASTROS } from './cadastros'
 import Home from './modules/home/Home'
 import EsqueciSenha from './modules/auth/EsqueciSenha'
 import Login from './modules/auth/Login'
@@ -33,6 +35,11 @@ export default function App() {
         <Route index element={<Home />} />
         <Route path="perfil" element={<Perfil />} />
         <Route path="usuarios" element={<Usuarios />} />
+        {/* Telas de cadastro (src/cadastros.ts): /usuarios/novo e /usuarios/:id */}
+        {CADASTROS.flatMap((c) => [
+          <Route key={`${c.rota}/novo`} path={`${c.rota}/novo`} element={<TelaFormulario cadastro={c} novo />} />,
+          <Route key={`${c.rota}/:id`} path={`${c.rota}/:id`} element={<TelaFormulario cadastro={c} novo={false} />} />,
+        ])}
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
