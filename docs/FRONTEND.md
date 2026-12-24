@@ -26,6 +26,7 @@ frontend/
     │   ├── Modal.tsx       janela sobre a tela (<dialog>)
     │   ├── Confirmar.tsx   "Deseja desativar?", em cima do Modal
     │   ├── Aviso.tsx       avisar('Salvo.'): mensagem rápida no canto; <Avisos /> no Layout
+    │   ├── PaginaErro.tsx  página de erro: não encontrada, tela que não carregou, erro de programação
     │   └── Avatar.tsx      círculo com as iniciais do usuário
     └── modules/            mesmos módulos do backend (src/modules/)
         ├── auth/           AuthContext, Login, VerificarCodigo, EsqueciSenha, RedefinirSenha, TelaAcesso, CampoSenha
@@ -71,16 +72,18 @@ try { ... } catch (e) {
 - `post`, `put` e `del` devolvem `{ dados, mensagem }`: a `mensagem` do backend ("Usuário salvo.") vai direto para o `avisar()`.
 - Todos enviam o cookie de sessão e o header CSRF (o axios faz isso sozinho na mesma origem).
 - Num 401 fora de `/auth/*`, disparam o evento `sessao-expirada`, que o `AuthContext` usa para voltar ao login.
+- Sem resposta em 30 s (`timeout` do axios), a chamada falha. O `mensagemErro()` devolve "O servidor demorou para responder"; sem rede, "Não foi possível conectar ao servidor".
 
 ## Autenticação
 
-O `useAuth()` devolve `{ usuario, carregando, saida, entrar, confirmarCodigo, sair, atualizar }`.
+O `useAuth()` devolve `{ usuario, carregando, falha, saida, entrar, confirmarCodigo, sair, atualizar }`.
 
 - `entrar(login, senha)` devolve `null` quando já logou, ou `'email'`/`'app'` quando a verificação em 2 etapas está ligada: aí o `Login` vai para `/login/codigo` (`VerificarCodigo.tsx`), que termina com `confirmarCodigo(codigo)`.
 - `saida`: por que a sessão caiu. Um 401 fora de `/auth/*` dispara o evento `sessao-expirada` com a mensagem do backend (ex.: "Sua conta foi acessada em outro dispositivo..."); o contexto limpa o usuário e o `Login` mostra a mensagem. Como a sessão é única, isso acontece na próxima ação do dispositivo que ficou para trás.
 - `atualizar(usuario)` troca o usuário guardado depois de uma alteração do próprio cadastro (ex.: o nome no topo, depois de salvar em Meu perfil).
 
 - Ao abrir, chama `GET /api/auth/me`. A sessão no servidor é a fonte da verdade: nada de token no `localStorage`.
+- `falha`: o `/auth/me` não respondeu (servidor fora, sem rede, demora, 500). O `App.tsx` mostra a [página de erro](#página-de-erro) com "Tentar de novo" (recarrega), em vez de mandar para o login como se a pessoa estivesse deslogada.
 - O `App.tsx` monta conjuntos de rotas diferentes conforme o login: deslogado, só existem as telas de acesso (`/login`, `/esqueci-senha`, `/redefinir-senha`); logado, tudo fica dentro do `Layout`.
 
 ### Telas de acesso
@@ -94,6 +97,37 @@ O `useAuth()` devolve `{ usuario, carregando, saida, entrar, confirmarCodigo, sa
 ## Layout
 
 O comportamento fica em `components/Layout.tsx`.
+
+### Página de erro
+
+Uma só para o sistema todo (`components/PaginaErro.tsx`). Abre **no lugar do conteúdo**: o menu e o topo continuam, e o endereço não muda, então F5 e "Tentar de novo" funcionam. Não crie outras telas de erro.
+
+| Situação | Título | Mensagem |
+|---|---|---|
+| Endereço inexistente (rota `*` dentro do `Layout`) | Página não encontrada | "O endereço /xyz não existe." |
+| 404 da API | Não encontrado | a do backend |
+| 403 | Sem permissão | a do backend |
+| 500 ou mais | Erro no servidor | a do backend |
+| Sem resposta em 30 s | Sem resposta | "O servidor demorou para responder." |
+| Sem rede | Sem conexão | "Não foi possível conectar ao servidor." |
+| Erro de programação (exceção na renderização) | Algo deu errado | genérica; o detalhe fica no console |
+
+- **Mensagem personalizada:** vem do controller, com `throw new HttpException('Este pedido foi excluído.', 404)`. O título sai do status e o texto é a mensagem. Não precisa de código no frontend.
+- **Tela que não carregou:** chame `falhou(erro)`, de `useFalhaNaTela()`:
+
+  ```tsx
+  const falhou = useFalhaNaTela()
+  useEffect(() => {
+    get<Dados>(`/pedidos/${id}`).then(carregar).catch(falhou)
+  }, [id])
+  ```
+
+  O erro sobe até a `<ProtecaoTela>` do `Layout`, que mostra a página. Ela volta ao normal ao clicar em "Tentar de novo" (a tela monta de novo e busca outra vez) ou ao mudar de endereço.
+- **Onde já é usado:**
+  - a `<Grade>`, na **primeira** carga: sem permissão, servidor fora ou demora. Uma consulta do link que não vale mais (422) e os erros com a grade já aberta (filtro, troca de página) continuam no alerta, para não perder a tela;
+  - o `FormUsuario`, ao buscar o registro e os perfis (ex.: `/usuarios/999`). Aberto em modal, a página de erro toma o lugar da grade inteira.
+- Erro ao **salvar** ou ao executar uma ação não é falha de carga: continua no alerta do formulário ou no `avisar()`.
+- Deslogado, endereço inexistente continua indo para o login.
 
 ### Menu lateral
 
@@ -258,14 +292,14 @@ As rotas `/usuarios/novo` (id `null`) e `/usuarios/:id` são criadas sozinhas em
 ```tsx
 export default function FormUsuario({ id }: { id: string | null }) {
   const { dados, carregar, alterar } = useDados<Dados>(id ? null : VAZIO)
-  const [erro, setErro] = useState('')
+  const falhou = useFalhaNaTela() // não carregou: página de erro (ver "Página de erro")
 
   useEffect(() => {
-    if (id) get<Dados>(`/usuarios/${id}`).then(carregar).catch((e) => setErro(mensagemErro(e)))
+    if (id) get<Dados>(`/usuarios/${id}`).then(carregar).catch(falhou)
   }, [id])
 
   return (
-    <Formulario carregando={!dados} erro={erro}
+    <Formulario carregando={!dados}
                 salvar={() => (id ? put(`/usuarios/${id}`, dados) : post('/usuarios', dados))}>
       {dados && (
         <Campo nome="nome" rotulo="Nome">
@@ -278,7 +312,7 @@ export default function FormUsuario({ id }: { id: string | null }) {
 ```
 
 - **`useDados(inicial)`:** guarda os dados e o original (o que veio do banco). `carregar(d)` define os dois e `alterar(campo, valor)` muda um campo. Ao alterar um campo, o erro dele some.
-- **`<Formulario>`:** desenha o `<form>` com **Cancelar** e **Salvar**. Enquanto `carregando`, mostra "Carregando…" (ou o `erro`) e um botão Voltar.
+- **`<Formulario>`:** desenha o `<form>` com **Cancelar** e **Salvar**. Enquanto `carregando`, mostra "Carregando…" e um botão Voltar.
   - No sucesso de `salvar()`, mostra a mensagem do backend com `avisar()` e volta para a grade.
   - No erro, mostra a mensagem no `alerta-erro` e manda os erros do 422 para cada `<Campo>`.
   - `acoes`: botões do registro no rodapé, à esquerda ([abaixo](#ações-do-registro)).

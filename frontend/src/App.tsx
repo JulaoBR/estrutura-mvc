@@ -1,6 +1,7 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useAuth } from './modules/auth/AuthContext'
 import Layout from './components/Layout'
+import PaginaErro from './components/PaginaErro'
 import { TelaFormulario } from './components/Formulario'
 import { CADASTROS } from './cadastros'
 import Home from './modules/home/Home'
@@ -12,10 +13,19 @@ import Perfil from './modules/perfil/Perfil'
 import Usuarios from './modules/usuarios/Usuarios'
 
 export default function App() {
-  const { usuario, carregando } = useAuth()
+  const { usuario, carregando, falha } = useAuth()
 
   if (carregando) {
     return <div className="tela-carregando">Carregando…</div>
+  }
+
+  // Não deu para perguntar ao backend quem está logado (servidor fora, sem rede): não é "deslogado".
+  if (falha) {
+    return (
+      <div className="tela-carregando">
+        <PaginaErro {...falha} aoTentarDeNovo={() => window.location.reload()} inicio={false} />
+      </div>
+    )
   }
 
   // Deslogado: só existem as telas de acesso.
@@ -42,8 +52,12 @@ export default function App() {
           <Route key={`${c.rota}/novo`} path={`${c.rota}/novo`} element={<TelaFormulario cadastro={c} novo />} />,
           <Route key={`${c.rota}/:id`} path={`${c.rota}/:id`} element={<TelaFormulario cadastro={c} novo={false} />} />,
         ])}
+        <Route path="*" element={<NaoEncontrada />} />
       </Route>
-      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )
+}
+
+function NaoEncontrada() {
+  return <PaginaErro titulo="Página não encontrada" mensagem={`O endereço ${useLocation().pathname} não existe.`} />
 }

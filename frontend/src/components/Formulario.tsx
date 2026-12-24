@@ -155,13 +155,11 @@ export function useDados<T extends Record<string, unknown>>(inicial: T | null) {
  */
 export function Formulario({
   carregando,
-  erro: erroCarga = '',
   salvar,
   acoes = [],
   children,
 }: {
   carregando: boolean
-  erro?: string
   salvar: () => Promise<Resultado<unknown>>
   acoes?: AcaoFormulario[]
   children: ReactNode
@@ -197,16 +195,16 @@ export function Formulario({
     }
   }
 
-  const alerta = (erro || erroCarga) && (
+  const alerta = erro && (
     <div className="alerta-erro" role="alert">
-      {erro || erroCarga}
+      {erro}
     </div>
   )
 
   if (carregando) {
     return (
       <>
-        {alerta || <p className="texto-suave">Carregando…</p>}
+        <p className="texto-suave">Carregando…</p>
         <div className="rodape-acoes">
           <button type="button" className="btn-secundario" onClick={cancelar}>
             Voltar

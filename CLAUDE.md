@@ -32,6 +32,7 @@ Estrutura base de sistemas web: API PHP (JSON) em `/api/*` + SPA React (TS + Vit
 - Chamadas à API só por `get`/`post`/`put`/`del` de `frontend/src/api.ts` (já tratam CSRF, 401 e o formato `{success,data}`). `post`/`put`/`del` devolvem `{ dados, mensagem }`.
 - Erro para o usuário: `mensagemErro(erro)`; erros por campo (422): `errosDosCampos(erro)`. Sucesso: `avisar(mensagem)` (`components/Aviso.tsx`).
 - Janela: `components/Modal.tsx`; pergunta antes de agir: `components/Confirmar.tsx`. Não crie outros.
+- Tela que não carregou: `.catch(falhou)` com `useFalhaNaTela()` (`components/PaginaErro.tsx`), que mostra a página de erro com a mensagem do `HttpException`. Não crie outras telas de erro.
 - Estado de login: `useAuth()`. Estilo: classes em `styles.css` usando as variáveis CSS; sem biblioteca de UI.
 - Telas organizadas por módulo, como no backend: `src/modules/<modulo>/` (ex.: `modules/auth/Login.tsx`). Compartilhado entre módulos fica em `src/components/`.
 - Listagem: colunas em `config/grades/<nome>.php` + `Listagem::consultar('<nome>', ...)` no controller + `<Grade url>` no frontend; não crie paginação/busca/ordenação próprias. Botões: `topo` (texto) e `acoes` (só ícone, `'icone'` obrigatório, na coluna à esquerda) no `Listagem::consultar()`; soltos ou em grupo (item com `'itens'` = dropdown) (com `api`, a Grade chama a rota; com `formulario`, abre o cadastro). Toda grade começa pela coluna `id`, declarada no arquivo da grade (obrigatória).

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { get, mensagemErro, post, put } from '../../api'
+import { get, post, put } from '../../api'
 import { Campo, Formulario, useDados, type AcaoFormulario } from '../../components/Formulario'
+import { useFalhaNaTela } from '../../components/PaginaErro'
 import { useAuth } from '../auth/AuthContext'
 
 type Dados = { nome: string; login: string; email: string; perfil_id: string }
@@ -27,19 +28,19 @@ export default function FormUsuario({ id }: { id: string | null }) {
   const { usuario: logado } = useAuth()
   const { dados, carregar, alterar } = useDados<Dados>(id ? null : VAZIO)
   const [perfis, setPerfis] = useState<Perfil[]>([])
-  const [erro, setErro] = useState('')
+  const falhou = useFalhaNaTela() // registro inexistente, sem permissão, servidor fora: página de erro
   const [situacao, setSituacao] = useState<Situacao | null>(null)
   const proprio = id === String(logado?.id)
 
   useEffect(() => {
-    get<Perfil[]>('/usuarios/perfis').then(setPerfis).catch((e) => setErro(mensagemErro(e)))
+    get<Perfil[]>('/usuarios/perfis').then(setPerfis).catch(falhou)
     if (id) {
       get<UsuarioApi>(`/usuarios/${encodeURIComponent(id)}`)
         .then((u) => {
           carregar({ nome: u.nome, login: u.login, email: u.email ?? '', perfil_id: String(u.perfil_id ?? '') })
           setSituacao({ ativo: Boolean(Number(u.ativo)), email: u.email ?? '', doisFatores: Boolean(u.dois_fatores) })
         })
-        .catch((e) => setErro(mensagemErro(e)))
+        .catch(falhou)
     }
   }, [id])
 
@@ -80,7 +81,6 @@ export default function FormUsuario({ id }: { id: string | null }) {
   return (
     <Formulario
       carregando={!dados}
-      erro={erro}
       salvar={() => (id ? put(url, dados) : post('/usuarios', dados))}
       acoes={acoes}
     >

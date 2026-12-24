@@ -5,6 +5,7 @@ import Avatar from './Avatar'
 import Avisos from './Aviso'
 import Notificacoes from '../modules/notificacoes/Notificacoes'
 import MenuLateral from './MenuLateral'
+import { ProtecaoTela } from './PaginaErro'
 import { useSuspenso } from './useSuspenso'
 
 const MOBILE = '(max-width: 900px)'
@@ -78,7 +79,9 @@ export default function Layout() {
       <div className="menu-fundo" onClick={() => setAberto(false)} aria-hidden="true" />
 
       <main className="conteudo">
-        <Outlet />
+        <ProtecaoTela endereco={pathname}>
+          <Outlet />
+        </ProtecaoTela>
       </main>
 
       <Avisos />

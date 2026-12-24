@@ -28,6 +28,7 @@ O Apache serve os dois do mesmo lugar: o que começa com `/api` vai para o PHP e
   - limite de tentativas.
 - ORM simples (query builder + models) e SQL cru, os dois passando pelo mesmo ponto.
 - Respostas JSON padronizadas, com tratamento de erros centralizado (controllers sem try/catch).
+- Página de erro única no frontend (endereço inexistente, tela que não carregou, demora, sem rede), com a mensagem do `HttpException`.
 - Logs diários em arquivo, com id da requisição e mascaramento de senhas.
 - Tela de login, home e perfil, com menu lateral recolhível e menu do usuário (avatar) no topo.
 - Sessão única por usuário e verificação em 2 etapas opcional (código por e-mail ou app autenticador).

@@ -1128,3 +1128,30 @@ th[aria-sort] .grade-ordenar {
     padding-right: var(--espaco);
   }
 }
+
+/* ===== Página de erro (components/PaginaErro.tsx) ===== */
+.pagina-erro {
+  max-width: 520px;
+  margin: 10vh auto 0;
+  text-align: center;
+}
+
+.pagina-erro p {
+  color: var(--cor-texto-suave);
+}
+
+.pagina-erro-acoes {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin-top: calc(var(--espaco) * 1.5);
+}
+
+.pagina-erro-acoes .btn-primario {
+  width: auto;
+  padding: 8px 16px;
+}
+
+.pagina-erro-acoes .btn-secundario {
+  text-decoration: none;
+}

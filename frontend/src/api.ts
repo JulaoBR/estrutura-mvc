@@ -9,7 +9,8 @@ type Resposta<T> = {
 }
 
 // O axios lê o cookie XSRF-TOKEN e envia o header X-XSRF-TOKEN sozinho (mesma origem).
-const api = axios.create({ baseURL: `${import.meta.env.BASE_URL}api`, withCredentials: true })
+// timeout: sem resposta em 30 s, a chamada falha ("O servidor demorou para responder"), em vez de esperar para sempre.
+const api = axios.create({ baseURL: `${import.meta.env.BASE_URL}api`, withCredentials: true, timeout: 30000 })
 
 // 401 fora das rotas de login = sessão expirou (ou a conta entrou em outro dispositivo). O AuthContext
 // escuta, volta para o login e mostra a mensagem do backend (detail).
@@ -48,6 +49,7 @@ async function enviar<T>(metodo: 'post' | 'put' | 'delete', url: string, body?: 
 /** Mensagem para mostrar ao usuário a partir de um erro da API. */
 export function mensagemErro(erro: unknown): string {
   if (axios.isAxiosError<Resposta<unknown>>(erro)) {
+    if (erro.code === 'ECONNABORTED' || erro.code === 'ETIMEDOUT') return 'O servidor demorou para responder. Tente de novo.'
     return erro.response?.data?.message ?? 'Não foi possível conectar ao servidor.'
   }
   return 'Erro inesperado.'

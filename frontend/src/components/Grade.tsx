@@ -6,6 +6,7 @@ import { avisar } from './Aviso'
 import Confirmar from './Confirmar'
 import { AbrirFormulario, type Cadastro } from './Formulario'
 import Icone from './icones'
+import { useFalhaNaTela } from './PaginaErro'
 import FiltroAvancado, { type Condicao } from './FiltroAvancado'
 
 /**
@@ -74,6 +75,7 @@ export default function Grade({ url }: { url: string }) {
   const [confirmando, setConfirmando] = useState<{ acao: Acao; linha: Linha } | null>(null)
   const [modal, setModal] = useState<{ cadastro: Cadastro; id: string | null } | null>(null)
   const [recargas, setRecargas] = useState(0)
+  const falhou = useFalhaNaTela()
 
   const ordem = params.get('ordem') || definicao?.ordem
 
@@ -123,7 +125,13 @@ export default function Grade({ url }: { url: string }) {
         setDados(d)
         setErro('')
       })
-      .catch((e) => atual && setErro(mensagemErro(e)))
+      .catch((e) => {
+        if (!atual) return
+        // A grade nem abriu (sem permissão, servidor fora, demora): página de erro. Consulta do link que
+        // não vale mais (422) e erros com a grade aberta (filtro, página) ficam no alerta, sem perder a tela.
+        if (!definicao && e?.response?.status !== 422) falhou(e)
+        else setErro(mensagemErro(e))
+      })
       .finally(() => atual && setCarregando(false))
     return () => {
       atual = false

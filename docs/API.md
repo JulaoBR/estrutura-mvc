@@ -276,6 +276,8 @@ public function show(Request $request): void
 }
 ```
 
+Na tela, a mensagem do `HttpException` aparece para o usuário. Se a falha for ao **carregar** a tela (403, 404, 500), ela vai para a página de erro do frontend, com o título tirado do status ("Não encontrado", "Sem permissão", "Erro no servidor"). Então escreva a mensagem pensando em quem vai ler: `'Este pedido foi excluído em 10/12.'` é melhor que `'Registro não encontrado.'`. Ver [FRONTEND.md](FRONTEND.md#página-de-erro).
+
 Use try/catch só quando for **tratar** o erro de verdade, por exemplo tentar outra opção. Nunca use try/catch só para logar e responder: o `ErrorHandling` já faz isso.
 
 ## Rotas existentes

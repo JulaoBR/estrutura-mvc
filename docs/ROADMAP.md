@@ -28,10 +28,10 @@ Vale para todos os itens a regra do projeto: nada é criado sem uso real (ver [C
 - Padrão de telas de cadastro (`components/Formulario.tsx` + `src/cadastros.ts`): o formulário abre como tela ou modal, conforme o botão no controller.
 - Componentes `Modal`, `Confirmar` e `avisar()`; `get`, `post`, `put` e `del` no `api.ts`.
 - Notificações no frontend, ainda com dados de exemplo.
+- Página de erro única: endereço inexistente, tela que não carregou (com a mensagem do backend) e erro de programação.
 
 **O que falta:**
 
-- Uma rota inexistente redireciona para o início, em vez de mostrar uma página de "não encontrada".
 - Não há testes automatizados.
 - Notificações e dados da empresa ainda não têm backend.
 
@@ -136,9 +136,11 @@ Estes itens destravam os das fases seguintes.
 
 **Como ficou:** `PUT /api/perfil` e `PUT /api/perfil/senha` (módulo `src/modules/perfil/`), só com login, sem permissão. A senha atual errada conta num limite de 5 em 15 minutos. Trocar a senha invalida os links de "definir senha" pendentes e renova a sessão. As outras sessões abertas do usuário continuam: encerrá-las é o item 11. Login e perfil continuam mudando só pela tela de usuários.
 
-### [ ] 5. Página "não encontrada"
+### [x] 5. Página "não encontrada"
 
 Uma tela dentro do layout, no lugar do redirecionamento para o início. Ajuda a perceber um link errado no `menu.php`.
+
+**Como ficou:** virou a página de erro do sistema (`components/PaginaErro.tsx`). Cobre endereço inexistente, tela que não carregou (403, 404, 500, demora de 30 s, sem rede) e erro de programação, sempre no lugar do conteúdo e com "Tentar de novo". A mensagem vem do `HttpException` do controller. Se o sistema não consegue nem perguntar quem está logado, mostra "Sem conexão", em vez de mandar para o login. Ver [FRONTEND.md](FRONTEND.md#página-de-erro).
 
 ---
 
