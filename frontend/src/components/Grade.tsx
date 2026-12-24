@@ -183,8 +183,6 @@ export default function Grade({ url }: { url: string }) {
   const temTotal = colunas.some((c) => c.total) && !!dados?.items.length
   const total = dados?.total ?? 0
   const ultimaPagina = Math.max(1, Math.ceil(total / porPagina))
-  const primeiro = total ? (pagina - 1) * porPagina + 1 : 0
-  const ultimo = Math.min(pagina * porPagina, total)
 
   return (
     <div className="grade">
@@ -340,9 +338,6 @@ export default function Grade({ url }: { url: string }) {
       </div>
 
       <div className="grade-rodape">
-        <span>
-          {primeiro}–{ultimo} de {total}
-        </span>
         <label>
           Linhas por página{' '}
           <select value={porPagina} onChange={(e) => alterar({ porPagina: e.target.value })}>
