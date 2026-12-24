@@ -29,6 +29,7 @@ Vale para todos os itens a regra do projeto: nada é criado sem uso real (ver [C
 - Componentes `Modal`, `Confirmar` e `avisar()`; `get`, `post`, `put` e `del` no `api.ts`.
 - Notificações no frontend, ainda com dados de exemplo.
 - Página de erro única: endereço inexistente, tela que não carregou (com a mensagem do backend) e erro de programação.
+- Auditoria de inclusões, alterações e exclusões (também virtuais), com DE → PARA, banco próprio opcional e plano B em arquivo.
 
 **O que falta:**
 
@@ -146,21 +147,20 @@ Uma tela dentro do layout, no lugar do redirecionamento para o início. Ajuda a 
 
 ## Fase 2: governança e produto
 
-### [ ] 6. Auditoria
+### [x] 6. Auditoria
 
 **Por quê:** números confiáveis exigem saber **quem alterou o quê e quando**.
 
-**Como:**
+**Como ficou** (detalhes em [AUDITORIA.md](AUDITORIA.md)):
 
-- Tabela `auditoria`, com:
-  - usuário;
-  - ação (criar, alterar, excluir);
-  - tabela e id do registro;
-  - valores antes e depois, em JSON;
-  - IP;
-  - data.
-- Função `auditar()`, chamada nos services de cadastro.
-- Tela de consulta com filtros por usuário, período e tabela. Exige a permissão `auditoria`.
+- **Captura central:** é feita no `QueryBuilder` (`insert`/`update`/`delete`), só nas tabelas de `config/auditoria.php`, sem código nos services. Hoje, `usuarios`.
+- **Tabela única `auditoria`:**
+  - uma linha por registro alterado, com o DE → PARA legível (`resumo`, pesquisável) e o antes/depois em JSON;
+  - o que uma requisição grava fica agrupado pela `operacao`;
+  - um rollback descarta a auditoria do que foi desfeito.
+- **Ações:** inclusão, alteração, exclusão (com a foto da linha), **exclusão virtual** e restauração (campo configurável por tabela).
+- **Banco próprio opcional** (`AUDITORIA_DB_*`, `DB::em('auditoria', ...)`). Se ele falhar, os registros vão para um arquivo na pasta de logs, a requisição não espera mais que 2 s, uma vez por minuto, e o reenvio é automático.
+- **Tela `/auditoria`** (permissão `auditoria`): grade com filtros e detalhes em modal, com o DE → PARA, a vida do registro e o que foi gravado junto.
 
 ### [ ] 7. Backend das notificações
 

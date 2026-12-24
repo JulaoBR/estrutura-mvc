@@ -15,6 +15,7 @@ Definido no `.env` do domínio (`config/clients/<dominio>/.env`):
 - Se o domínio não tiver `.env` (ou o Host for inválido), vale o padrão: pasta do Apache e `<dominio>-{data}.log` (ou `sistema-{data}.log`).
 - **Docker:** a imagem oficial do PHP não guarda `/var/log/apache2` fora do container (some ao recriá-lo). Aponte `LOG_PATH` para uma pasta montada como volume.
 - `logs/` dentro do projeto continua no `.gitignore` e bloqueada para a web, caso use `LOG_PATH=logs`.
+- A mesma pasta guarda o arquivo de reserva da auditoria (`auditoria-pendente-<dominio>.jsonl`) e a marca de falha (`auditoria-falha-<dominio>`), quando o banco de auditoria fica fora. Ver [AUDITORIA.md](AUDITORIA.md#se-o-banco-de-auditoria-falhar).
 
 ## Formato
 

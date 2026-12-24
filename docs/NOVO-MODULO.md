@@ -17,6 +17,12 @@ CREATE TABLE produtos (
 
 Crie também `database/pgsql/002_produtos.sql` (`GENERATED ALWAYS AS IDENTITY`, `TIMESTAMP`) e `database/sqlite/002_produtos.sql` (`INTEGER PRIMARY KEY AUTOINCREMENT`). Depois aplique nos bancos com `php scripts/migrar.php`.
 
+**Auditoria:** para saber quem incluiu, alterou ou excluiu cada produto, acrescente a tabela em `config/auditoria.php`. Não precisa de mais nada no código, desde que as gravações passem pelo `Model` ou por `DB::table()`, nunca por SQL cru. Ver [AUDITORIA.md](AUDITORIA.md).
+
+```php
+'produtos' => ['titulo' => 'Produtos', 'campos' => ['nome' => 'Nome', 'preco' => 'Preço'], 'ignorar' => ['criado_em']],
+```
+
 ## 2. Model: `src/modules/produto/models/Produto.php`
 
 ```php
@@ -160,6 +166,7 @@ A grade sempre começa pela coluna `id`, declarada no arquivo (ver [API.md](API.
 
 - [ ] SQL criado para SQLite, MySQL **e** PostgreSQL, e aplicado com `php scripts/migrar.php`
 - [ ] Model com `$columns` sem campos sensíveis e `$fillable` correto
+- [ ] Tabela em `config/auditoria.php`, se as alterações precisam de rastro (campos sensíveis em `ignorar`/`ocultar`)
 - [ ] Rotas protegidas; rota pública só com motivo
 - [ ] Entrada validada no controller
 - [ ] Registros de um usuário filtrados pelo dono

@@ -56,16 +56,14 @@ class SystemLog
         }
     }
 
-    /** Caminho completo do arquivo de log, a partir de LOG_PATH e LOG_FILE. */
-    private static function file(): string
+    /** Pasta dos logs (LOG_PATH), criada se não existir. Também guarda o arquivo pendente da auditoria. */
+    public static function pasta(): string
     {
         // O log também registra falhas da própria configuração (domínio sem .env): aí vale o padrão.
         try {
             $dir = Config::get('LOG_PATH') ?: (getenv('APACHE_LOG_DIR') ?: '/var/log/apache2');
-            $name = Config::get('LOG_FILE') ?: Config::host() . '-{data}.log';
         } catch (Throwable) {
             $dir = getenv('APACHE_LOG_DIR') ?: '/var/log/apache2';
-            $name = 'sistema-{data}.log';
         }
 
         if ($dir[0] !== '/') {
@@ -75,7 +73,19 @@ class SystemLog
             @mkdir($dir, 0750, true);
         }
 
-        return rtrim($dir, '/') . '/' . str_replace('{data}', date('Y-m-d'), $name);
+        return rtrim($dir, '/');
+    }
+
+    /** Caminho completo do arquivo de log, a partir de LOG_PATH e LOG_FILE. */
+    private static function file(): string
+    {
+        try {
+            $name = Config::get('LOG_FILE') ?: Config::host() . '-{data}.log';
+        } catch (Throwable) {
+            $name = 'sistema-{data}.log';
+        }
+
+        return self::pasta() . '/' . str_replace('{data}', date('Y-m-d'), $name);
     }
 
     /** Id curto da requisição para agrupar as linhas de um mesmo acesso. */

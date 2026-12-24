@@ -45,6 +45,12 @@ const ICONES: Record<string, JSX.Element> = {
     </>
   ),
   editar: <path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />,
+  ver: (
+    <>
+      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+      <circle cx="12" cy="12" r="3" />
+    </>
+  ),
   mais: <path d="M12 5h.01M12 12h.01M12 19h.01" strokeWidth="3" />, // ⋮ (gatilho de dropdown)
   ajuda: (
     <>

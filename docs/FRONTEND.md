@@ -29,6 +29,7 @@ frontend/
     │   ├── PaginaErro.tsx  página de erro: não encontrada, tela que não carregou, erro de programação
     │   └── Avatar.tsx      círculo com as iniciais do usuário
     └── modules/            mesmos módulos do backend (src/modules/)
+        ├── auditoria/      Auditoria.tsx (grade), DetalheAuditoria.tsx (detalhes em modal, somente leitura)
         ├── auth/           AuthContext, Login, VerificarCodigo, EsqueciSenha, RedefinirSenha, TelaAcesso, CampoSenha
         ├── home/           Home.tsx
         ├── notificacoes/   Notificacoes.tsx (sino no topo)
@@ -353,6 +354,20 @@ if (situacao?.ativo && !proprio) {
 topo: [['acao' => 'novo', 'rotulo' => 'Novo usuário', 'formulario' => '/usuarios/novo']],
 acoes: [['acao' => 'editar', 'rotulo' => 'Editar', 'icone' => 'editar', 'formulario' => '/usuarios/{id}']],   // + 'modo' => 'modal'
 ```
+
+### Tela só de leitura (detalhes)
+
+O mesmo registro em `src/cadastros.ts` serve para mostrar detalhes sem editar: o componente não usa `<Formulario>`, então não tem Salvar, e o modal fecha pelo X ou pelo Esc. Modelo: `modules/auditoria/DetalheAuditoria.tsx`, aberto pelo botão `'formulario' => '/auditoria/{id}', 'modo' => 'modal'`.
+
+## Auditoria
+
+`modules/auditoria/Auditoria.tsx`, em `/auditoria` (permissão `auditoria`), é uma `<Grade url="/auditoria">` com uma linha por registro alterado. O botão Detalhes abre o `DetalheAuditoria` em modal, mais largo que os outros (`.modal:has(.auditoria-detalhe)`), com:
+
+- quem, quando, origem e IP;
+- a tabela **Campo | De | Para**, com os alterados em destaque (`--cor-destaque-fundo`). Na inclusão não há "De", e na exclusão não há "Para";
+- a **vida do registro** e o que foi **gravado junto**. Clicar num evento mostra os detalhes dele no mesmo modal.
+
+Como a auditoria é gravada: [AUDITORIA.md](AUDITORIA.md).
 
 ## Modal, Confirmar e Aviso
 

@@ -37,6 +37,7 @@ return [
         'icone' => 'configuracoes',
         'itens' => [
             ['rotulo' => 'Usuários', 'rota' => '/usuarios', 'permissao' => 'usuarios'],
+            ['rotulo' => 'Auditoria', 'rota' => '/auditoria', 'permissao' => 'auditoria'],
         ],
     ],
 ];

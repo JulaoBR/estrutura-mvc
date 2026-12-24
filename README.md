@@ -28,6 +28,7 @@ O Apache serve os dois do mesmo lugar: o que começa com `/api` vai para o PHP e
   - limite de tentativas.
 - ORM simples (query builder + models) e SQL cru, os dois passando pelo mesmo ponto.
 - Respostas JSON padronizadas, com tratamento de erros centralizado (controllers sem try/catch).
+- Auditoria de inclusões, alterações e exclusões (também virtuais), com DE → PARA, tela de consulta e banco próprio opcional.
 - Página de erro única no frontend (endereço inexistente, tela que não carregou, demora, sem rede), com a mensagem do `HttpException`.
 - Logs diários em arquivo, com id da requisição e mascaramento de senhas.
 - Tela de login, home e perfil, com menu lateral recolhível e menu do usuário (avatar) no topo.
@@ -134,6 +135,7 @@ Antes de abrir um PR, faça a pergunta: *"dá para fazer isso com menos arquivos
 | [docs/BANCO-DE-DADOS.md](docs/BANCO-DE-DADOS.md) | ORM, SQL cru, transações, MySQL x PostgreSQL, migrações |
 | [docs/SEGURANCA.md](docs/SEGURANCA.md) | sessão, CSRF, senhas, regras obrigatórias |
 | [docs/LOGS.md](docs/LOGS.md) | níveis, funções de log, formato dos arquivos |
+| [docs/AUDITORIA.md](docs/AUDITORIA.md) | quem alterou o quê: configuração, banco próprio, falhas, tela |
 | [docs/FRONTEND.md](docs/FRONTEND.md) | estrutura do React, autenticação, menu, build |
 | [docs/NOVO-MODULO.md](docs/NOVO-MODULO.md) | passo a passo para criar um módulo (back + front) |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | propostas de novas features, por fase, com checklist |

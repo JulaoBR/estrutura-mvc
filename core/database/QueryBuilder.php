@@ -2,6 +2,7 @@
 
 namespace core\database;
 
+use core\Auditoria;
 use InvalidArgumentException;
 use LogicException;
 
@@ -18,6 +19,8 @@ use LogicException;
  * texto digitado pelo usuário passa por escaparLike() para que % e _ não virem curinga.
  * DB::table('usuarios')->insert(['nome' => 'Ana']);         // devolve o id
  * DB::table('usuarios')->where('id', 5)->update(['nome' => 'Ana Maria']);
+ *
+ * insert/update/delete nas tabelas de config/auditoria.php geram a auditoria (core/Auditoria.php).
  */
 class QueryBuilder
 {
@@ -165,12 +168,17 @@ class QueryBuilder
         $sql = 'INSERT INTO ' . $this->quote($this->table) . " ($columns) VALUES ($placeholders)";
 
         if (DB::driver() === 'pgsql') {
-            return DB::first($sql . ' RETURNING ' . $this->quote($primaryKey), array_values($data))[$primaryKey];
+            $id = DB::first($sql . ' RETURNING ' . $this->quote($primaryKey), array_values($data))[$primaryKey];
+        } else {
+            DB::execute($sql, array_values($data));
+            $id = DB::lastInsertId();
         }
 
-        DB::execute($sql, array_values($data));
+        if (Auditoria::tabela($this->table)) {
+            Auditoria::inclusao($this->table, $id, $data);
+        }
 
-        return DB::lastInsertId();
+        return $id;
     }
 
     /** Atualiza as linhas filtradas pelo where. Exige where. */
@@ -181,18 +189,39 @@ class QueryBuilder
             return 0;
         }
 
+        // Auditoria: lê as linhas como estavam para comparar campo a campo depois.
+        $antes = Auditoria::auditaColunas($this->table, array_keys($data)) ? $this->linhasAtuais() : [];
+
         $set = implode(', ', array_map(fn ($column) => $this->quote($column) . ' = ?', array_keys($data)));
         $sql = 'UPDATE ' . $this->quote($this->table) . " SET $set" . $this->whereSql();
+        $afetadas = DB::execute($sql, [...array_values($data), ...$this->bindings]);
 
-        return DB::execute($sql, [...array_values($data), ...$this->bindings]);
+        foreach ($antes as $linha) {
+            Auditoria::alteracao($this->table, $linha, array_merge($linha, $data));
+        }
+
+        return $afetadas;
     }
 
     /** Remove as linhas filtradas pelo where. Exige where. */
     public function delete(): int
     {
         $this->assertHasWhere('delete');
+        $antes = Auditoria::tabela($this->table) ? $this->linhasAtuais() : [];
 
-        return DB::execute('DELETE FROM ' . $this->quote($this->table) . $this->whereSql(), $this->bindings);
+        $afetadas = DB::execute('DELETE FROM ' . $this->quote($this->table) . $this->whereSql(), $this->bindings);
+
+        foreach ($antes as $linha) {
+            Auditoria::exclusao($this->table, $linha);
+        }
+
+        return $afetadas;
+    }
+
+    /** Linhas completas que o WHERE atual alcança (para a auditoria comparar antes e depois). */
+    private function linhasAtuais(): array
+    {
+        return DB::select('SELECT * FROM ' . $this->quote($this->table) . $this->whereSql(), $this->bindings);
     }
 
     /** Escapa % _ e ! de um texto que vai dentro de um padrão LIKE. */

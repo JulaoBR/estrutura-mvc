@@ -29,6 +29,7 @@
 | Domínio (Host) | `config/Config.php` | o Host vem do cliente: só são aceitos letras, números, ponto e hífen, o que bloqueia `../`; domínio sem pasta em `config/clients/` não acessa nenhuma configuração |
 | Logs | `syslog/SystemLog.php` | traces sem argumentos de função; chaves `senha/password/token/secret` mascaradas |
 | XSS | React | o React escapa tudo que renderiza |
+| Auditoria | `core/Auditoria.php` | quem incluiu, alterou ou excluiu cada registro das tabelas de `config/auditoria.php`; senha e segredos ficam como "(oculto)"/"(alterado)". Somente leitura na API (permissão `auditoria`). Ver [AUDITORIA.md](AUDITORIA.md) |
 
 ## Regras obrigatórias
 
@@ -39,7 +40,7 @@
 5. **Permissão na rota, não só no menu:** esconder um item do menu ou um botão não protege nada. Toda rota de um módulo restrito leva `permissao:<nome>`.
 6. **Dados por usuário:** quando um registro pertence a alguém, filtre sempre pelo dono (`where('usuario_id', $_SESSION['user_id'])`), inclusive em `find`, `update` e `delete`.
 7. **IP do cliente:** use sempre `Request::ip()`, nunca `$_SERVER['REMOTE_ADDR']` ou `X-Forwarded-For` direto. Atrás de proxy, coloque o IP do proxy em `TRUSTED_PROXIES`.
-8. **Logs:** nunca grave senha, token, número de cartão ou documento completo.
+8. **Logs e auditoria:** nunca grave senha, token, número de cartão ou documento completo. Numa tabela auditada, coloque essas colunas em `ignorar` ou `ocultar` (`config/auditoria.php`).
 9. **Usuário inicial `admin` / `admin`:** existe só no banco SQLite criado automaticamente, para testar o esqueleto. Nunca publique com ele.
 10. **Segredos** ficam só nos `.env` de `config/clients/`, que nunca são commitados. `frontend/.env` é público e não pode ter segredos.
 11. **Produção:** `APP_DEBUG=false`, HTTPS obrigatório (o cookie vira `secure` automaticamente) e a pasta de logs (`LOG_PATH`) fora do alcance da web.

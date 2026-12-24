@@ -1,4 +1,5 @@
 import type { Cadastro } from './components/Formulario'
+import DetalheAuditoria from './modules/auditoria/DetalheAuditoria'
 import FormUsuario from './modules/usuarios/FormUsuario'
 
 /**
@@ -8,6 +9,8 @@ import FormUsuario from './modules/usuarios/FormUsuario'
  */
 export const CADASTROS: Cadastro[] = [
   { rota: '/usuarios', formulario: FormUsuario, titulos: ['Novo usuário', 'Editar usuário'] },
+  // Somente leitura: o botão Detalhes da grade de auditoria abre em modal (sem Salvar).
+  { rota: '/auditoria', formulario: DetalheAuditoria, titulos: ['Detalhes da auditoria', 'Detalhes da auditoria'] },
 ]
 
 /** '/usuarios/novo' → { cadastro, id: null }; '/usuarios/5' → { cadastro, id: '5' }; não registrado → null. */

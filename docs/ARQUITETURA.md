@@ -61,7 +61,8 @@ Um módulo simples pode ir do controller direto ao model, sem service. **Crie o 
 | `Validator.php` | valida a entrada e devolve só os campos declarados |
 | `Listagem.php` | padrão de toda listagem: paginação, pesquisa simples, condições e ordenação (ver [API.md](API.md#listagens)) |
 | `Mail.php` | envio de e-mail por SMTP (PHPMailer), configurado pelo `MAIL_*` do `.env` |
-| `database/DB.php` | conexão PDO (SQLite/MySQL/PostgreSQL), SQL cru, transações, migrações |
+| `Auditoria.php` | auditoria das tabelas de `config/auditoria.php`, chamada pelo `QueryBuilder`; grava no fim da requisição, com arquivo de reserva (ver [AUDITORIA.md](AUDITORIA.md)) |
+| `database/DB.php` | conexões PDO (SQLite/MySQL/PostgreSQL; a principal e a `auditoria`, `DB::em()`), SQL cru, transações, migrações |
 | `database/QueryBuilder.php` | consultas montadas com bind em todos os valores |
 | `database/Model.php` | base dos models |
 
@@ -72,6 +73,7 @@ Um módulo simples pode ir do controller direto ao model, sem service. **Crie o 
   - **Mesmo código, vários clientes:** cada domínio aponta para o seu banco. Com SQLite, cada domínio tem o seu arquivo.
   - **Domínio sem pasta:** a API responde 500, e o log explica o motivo.
 - **Menu:** `config/menu.php`, ou `config/clients/<dominio>/menu.php` para um cliente com menu próprio. Ver [FRONTEND.md](FRONTEND.md#itens-do-menu-configmenuphp).
+- **Auditoria:** `config/auditoria.php`, ou `config/clients/<dominio>/auditoria.php` (substitui o padrão inteiro). Ver [AUDITORIA.md](AUDITORIA.md).
 - **Grades (listagens):** `config/grades/<nome>.php`, ou `config/clients/<dominio>/grades/<nome>.php` para um cliente com colunas próprias. Ver [API.md](API.md#listagens).
 - Arquivos que um cliente pode substituir são lidos por `Config::arquivo('menu.php')`: o do cliente, se existir, ou o padrão.
 - **Frontend:** `frontend/.env`, com as variáveis `VITE_*`. São públicas: tudo nesse arquivo vai para o navegador.

@@ -3,6 +3,7 @@
 namespace core\database;
 
 use config\Config;
+use core\Auditoria;
 use PDO;
 use PDOStatement;
 use RuntimeException;
@@ -18,6 +19,10 @@ use Throwable;
  *
  * Query builder:
  *   DB::table('usuarios')->where('ativo', 1)->orderBy('nome')->get();
+ *
+ * Outra conexão (hoje só 'auditoria', configurada por AUDITORIA_DB_* no .env):
+ *   DB::em('auditoria', fn () => DB::select('SELECT ...'));
+ * Tudo dentro do callback (select, table, Listagem, migrar...) usa aquela conexão.
  */
 class DB
 {
@@ -27,7 +32,11 @@ class DB
         PDO::ATTR_EMULATE_PREPARES => false,
     ];
 
-    private static ?PDO $pdo = null;
+    /** Conexões abertas, por nome ('' = principal). */
+    private static array $conexoes = [];
+
+    /** Conexão em uso; muda só dentro de DB::em(). */
+    private static string $atual = '';
 
     public static function table(string $table): QueryBuilder
     {
@@ -50,11 +59,12 @@ class DB
         return self::run($sql, $params)->rowCount();
     }
 
-    /** Executa tudo ou nada. Exceção dentro do callback desfaz as alterações. */
+    /** Executa tudo ou nada. Exceção dentro do callback desfaz as alterações (e a auditoria delas). */
     public static function transaction(callable $callback): mixed
     {
         $pdo = self::pdo();
         $pdo->beginTransaction();
+        $marca = Auditoria::marca();
 
         try {
             $result = $callback();
@@ -62,7 +72,21 @@ class DB
             return $result;
         } catch (Throwable $e) {
             $pdo->rollBack();
+            Auditoria::descartar($marca);
             throw $e;
+        }
+    }
+
+    /** Roda o callback com outra conexão ('auditoria') e volta para a anterior. */
+    public static function em(string $conexao, callable $callback): mixed
+    {
+        $anterior = self::$atual;
+        self::$atual = $conexao;
+
+        try {
+            return $callback();
+        } finally {
+            self::$atual = $anterior;
         }
     }
 
@@ -87,32 +111,48 @@ class DB
 
     private static function pdo(): PDO
     {
-        if (self::$pdo !== null) {
-            return self::$pdo;
-        }
-
-        $driver = Config::get('DB_DRIVER', 'sqlite');
-        $host = Config::get('DB_HOST', '127.0.0.1');
-        $name = Config::get('DB_DATABASE');
-
-        if ($driver === 'sqlite') {
-            return self::sqlite($name ?: 'database/sqlite/' . Config::host() . '.sqlite');
-        }
-
-        $dsn = match ($driver) {
-            'mysql' => "mysql:host=$host;port=" . Config::get('DB_PORT', 3306) . ";dbname=$name;charset=utf8mb4",
-            'pgsql' => "pgsql:host=$host;port=" . Config::get('DB_PORT', 5432) . ";dbname=$name;options='--client_encoding=UTF8'",
-            default => throw new RuntimeException("DB_DRIVER inválido: $driver (use sqlite, mysql ou pgsql)"),
-        };
-
-        return self::$pdo = new PDO($dsn, Config::get('DB_USERNAME'), Config::get('DB_PASSWORD'), self::OPTIONS);
+        return self::$conexoes[self::$atual] ?? self::conectar(self::$atual);
     }
 
     /**
-     * Aplica os scripts de database/<driver>/ que ainda não estão na tabela `migracoes`, em ordem de nome.
-     * Cada script aplicado é registrado e nunca roda de novo. Devolve os nomes aplicados agora.
+     * Abre a conexão pelo .env: DB_* para a principal, <NOME>_DB_* para as outras (AUDITORIA_DB_*).
+     * Outra conexão sem <NOME>_DB_DRIVER usa a mesma da principal. Outras conexões esperam no máximo
+     * 2 s pelo servidor, para que uma falha nelas não trave o sistema.
      */
-    public static function migrar(): array
+    private static function conectar(string $nome): PDO
+    {
+        $prefixo = $nome === '' ? 'DB_' : strtoupper($nome) . '_DB_';
+        $driver = Config::get($prefixo . 'DRIVER');
+
+        if ($nome !== '' && !$driver) {
+            return self::$conexoes[$nome] = self::em('', fn () => self::pdo());
+        }
+
+        $driver = $driver ?: 'sqlite';
+        $host = Config::get($prefixo . 'HOST', '127.0.0.1');
+        $banco = Config::get($prefixo . 'DATABASE');
+        $opcoes = self::OPTIONS + ($nome === '' ? [] : [PDO::ATTR_TIMEOUT => 2]);
+
+        if ($driver === 'sqlite') {
+            return self::sqlite($nome, $banco ?: 'database/sqlite/' . Config::host() . ($nome === '' ? '' : "-$nome") . '.sqlite', $opcoes);
+        }
+
+        $dsn = match ($driver) {
+            'mysql' => "mysql:host=$host;port=" . Config::get($prefixo . 'PORT', 3306) . ";dbname=$banco;charset=utf8mb4",
+            'pgsql' => "pgsql:host=$host;port=" . Config::get($prefixo . 'PORT', 5432) . ";dbname=$banco;options='--client_encoding=UTF8'",
+            default => throw new RuntimeException("{$prefixo}DRIVER inválido: $driver (use sqlite, mysql ou pgsql)"),
+        };
+
+        return self::$conexoes[$nome] = new PDO($dsn, Config::get($prefixo . 'USERNAME'), Config::get($prefixo . 'PASSWORD'), $opcoes);
+    }
+
+    /**
+     * Aplica os scripts de database/<driver>/ (ou database/<pasta>/<driver>/, ex.: 'auditoria') que ainda
+     * não estão na tabela `migracoes`, em ordem de nome, na conexão em uso. Cada script aplicado é
+     * registrado (com a pasta na frente: 'auditoria/001_auditoria.sql') e nunca roda de novo.
+     * Devolve os nomes aplicados agora.
+     */
+    public static function migrar(string $pasta = ''): array
     {
         $driver = self::driver();
         $data = $driver === 'pgsql' ? 'TIMESTAMP' : 'DATETIME';
@@ -124,8 +164,9 @@ class DB
         $aplicados = array_column(self::select('SELECT script FROM migracoes'), 'script');
         $novos = [];
 
-        foreach (glob(dirname(__DIR__, 2) . "/database/$driver/*.sql") as $arquivo) {
-            $script = basename($arquivo);
+        $dir = dirname(__DIR__, 2) . '/database/' . ($pasta === '' ? '' : "$pasta/") . $driver;
+        foreach (glob("$dir/*.sql") as $arquivo) {
+            $script = ($pasta === '' ? '' : "$pasta/") . basename($arquivo);
             if (in_array($script, $aplicados, true)) {
                 continue;
             }
@@ -146,19 +187,27 @@ class DB
 
     /**
      * Banco em arquivo, para começar sem servidor de banco.
-     * Na primeira conexão o arquivo é criado e todos os scripts de database/sqlite/ são aplicados.
+     * Na primeira conexão o arquivo é criado e recebe os scripts da sua pasta: a principal, database/sqlite/
+     * (e database/auditoria/sqlite/, se a auditoria não tiver banco próprio); a de auditoria, só os dela.
      */
-    private static function sqlite(string $file): PDO
+    private static function sqlite(string $nome, string $file, array $opcoes): PDO
     {
         $path = str_starts_with($file, '/') ? $file : dirname(__DIR__, 2) . "/$file";
         $isNew = !is_file($path);
 
-        self::$pdo = new PDO("sqlite:$path", null, null, self::OPTIONS);
+        $pdo = self::$conexoes[$nome] = new PDO("sqlite:$path", null, null, $opcoes);
 
         if ($isNew) {
-            self::migrar();
+            self::em($nome, function () use ($nome) {
+                if ($nome === '') {
+                    self::migrar();
+                }
+                if ($nome !== '' || !Config::get('AUDITORIA_DB_DRIVER')) {
+                    self::migrar('auditoria');
+                }
+            });
         }
 
-        return self::$pdo;
+        return $pdo;
     }
 }

@@ -23,6 +23,7 @@ Estrutura base de sistemas web: API PHP (JSON) em `/api/*` + SPA React (TS + Vit
 - Rota de módulo restrito: `['auth', 'permissao:<nome>']` (`*` no perfil = tudo). No menu, `'permissao'` só esconde; a proteção é a rota. Em service: `AuthService::pode('<nome>')`.
 - IP do cliente: sempre `Request::ip()` (trata proxy via `TRUSTED_PROXIES`), nunca `$_SERVER['REMOTE_ADDR']`.
 - E-mail: somente via `core\Mail::send()` (SMTP do `.env`).
+- Auditoria: tabelas listadas em `config/auditoria.php` são auditadas sozinhas pelo `QueryBuilder`/`Model` (senhas e tokens em `ignorar`/`ocultar`). Nelas, nunca grave com SQL cru (`DB::execute`), que não é auditado. Outra conexão: `DB::em('auditoria', fn () => ...)`. Ver `docs/AUDITORIA.md`.
 - Logs: `sys_info()`, `sys_log()`, `sys_security()`, `log_exception()`. Nunca logar senha ou token.
 - Namespaces em minúsculas seguindo as pastas (`src\modules\auth\services`). Módulos em `src/modules/<modulo>/{controller,services,models}`, só com as pastas usadas.
 - Textos para o usuário em português.
@@ -44,7 +45,8 @@ Estrutura base de sistemas web: API PHP (JSON) em `/api/*` + SPA React (TS + Vit
 - PHP no ambiente dev: `docker exec -w /var/www/html/estrutura-mvc dev-php <comando>` (ex.: `composer install`, `php -l arquivo.php`).
 - API dev: `http://127.0.0.1:8083/estrutura-mvc/api/...`
 - Frontend: `cd frontend && npm run dev` (dev) / `npm run build` (gera `public/index.html` + `public/assets/`, commitados).
-- Aplicar scripts SQL pendentes: `php scripts/migrar.php` (todos os domínios) ou `APP_HOST=<dominio> php scripts/migrar.php`.
+- Aplicar scripts SQL pendentes: `php scripts/migrar.php` (todos os domínios; também os de `database/auditoria/`) ou `APP_HOST=<dominio> php scripts/migrar.php`.
+- Reenviar a auditoria que ficou no arquivo (banco de auditoria esteve fora): `APP_HOST=<dominio> php scripts/auditoria-pendentes.php`.
 - Novo usuário: pela tela `/usuarios` ou, sem acesso à tela (primeiro admin), `APP_HOST=<dominio> php scripts/criar-usuario.php <login> "<nome>" [email]`.
 - Testar a API com outro domínio: `curl -H 'Host: localhost' http://127.0.0.1:8083/estrutura-mvc/api/auth/me`.
 

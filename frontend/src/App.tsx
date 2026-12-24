@@ -11,6 +11,7 @@ import VerificarCodigo from './modules/auth/VerificarCodigo'
 import RedefinirSenha from './modules/auth/RedefinirSenha'
 import Perfil from './modules/perfil/Perfil'
 import Usuarios from './modules/usuarios/Usuarios'
+import Auditoria from './modules/auditoria/Auditoria'
 
 export default function App() {
   const { usuario, carregando, falha } = useAuth()
@@ -47,6 +48,7 @@ export default function App() {
         <Route index element={<Home />} />
         <Route path="perfil" element={<Perfil />} />
         <Route path="usuarios" element={<Usuarios />} />
+        <Route path="auditoria" element={<Auditoria />} />
         {/* Telas de cadastro (src/cadastros.ts): /usuarios/novo e /usuarios/:id */}
         {CADASTROS.flatMap((c) => [
           <Route key={`${c.rota}/novo`} path={`${c.rota}/novo`} element={<TelaFormulario cadastro={c} novo />} />,

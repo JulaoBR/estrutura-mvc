@@ -11,6 +11,7 @@
   --cor-erro-fundo: #fef3f2;
   --cor-sucesso: #067647;
   --cor-sucesso-fundo: #ecfdf3;
+  --cor-destaque-fundo: #fff8e1; /* linha alterada (DE → PARA da auditoria) */
 
   --raio: 8px;
   --sombra: 0 1px 3px rgb(16 24 40 / 0.08), 0 1px 2px rgb(16 24 40 / 0.04);
@@ -1154,4 +1155,71 @@ th[aria-sort] .grade-ordenar {
 
 .pagina-erro-acoes .btn-secundario {
   text-decoration: none;
+}
+
+/* ===== Auditoria: modules/auditoria/DetalheAuditoria.tsx ===== */
+.modal:has(.auditoria-detalhe) {
+  width: min(860px, calc(100vw - 32px));
+}
+
+.auditoria-cabecalho {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 16px;
+  margin: 0 0 var(--espaco);
+}
+
+.auditoria-cabecalho dt {
+  color: var(--cor-texto-suave);
+}
+
+.auditoria-cabecalho dd {
+  margin: 0;
+}
+
+.tabela-de-para {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.tabela-de-para th,
+.tabela-de-para td {
+  padding: 6px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--cor-borda);
+  overflow-wrap: anywhere;
+}
+
+.tabela-de-para th {
+  background: var(--cor-fundo);
+  color: var(--cor-texto-suave);
+  font-weight: 600;
+}
+
+.tabela-de-para tr.mudou td {
+  background: var(--cor-destaque-fundo);
+  font-weight: 500;
+}
+
+.auditoria-detalhe h3 {
+  margin: calc(var(--espaco) * 1.25) 0 8px;
+  font-size: 1rem;
+}
+
+.linha-tempo {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 0.9rem;
+}
+
+.linha-tempo li {
+  margin-bottom: 4px;
+}
+
+.linha-tempo li[aria-current='true'] .link-botao {
+  color: var(--cor-texto);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: default;
 }

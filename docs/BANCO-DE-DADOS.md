@@ -36,6 +36,18 @@ DB_PASSWORD=senha
 
 A conexão só é aberta na primeira consulta da requisição. Com o banco vazio já criado, rode `php scripts/migrar.php` para criar as tabelas.
 
+### Mais de uma conexão
+
+Além da principal (`DB_*`), existe a conexão `auditoria` (`AUDITORIA_DB_*`, ver [AUDITORIA.md](AUDITORIA.md#banco-próprio-opcional)). Sem `AUDITORIA_DB_DRIVER`, ela usa a mesma conexão da principal.
+
+```php
+DB::em('auditoria', fn () => DB::select('SELECT COUNT(*) AS n FROM auditoria'));
+```
+
+- Tudo dentro do callback (`select`, `table`, `Listagem`, `migrar`...) usa aquela conexão. Ao sair, volta a anterior.
+- Conexões que não são a principal esperam no máximo 2 s pelo servidor.
+- Uma conexão nova só entra com uso real, lendo `<NOME>_DB_*` do `.env`.
+
 ## Três formas de consultar
 
 ### 1. Model (o caso mais comum)
@@ -125,7 +137,11 @@ DB::transaction(function () use ($pedido, $itens) {
 });
 ```
 
-Uma exceção dentro da função desfaz tudo e sobe para o `ErrorHandling`.
+Uma exceção dentro da função desfaz tudo (e descarta a auditoria do que foi feito dentro dela) e sobe para o `ErrorHandling`.
+
+## Auditoria
+
+`insert`, `update` e `delete` do query builder (e do `Model`) nas tabelas de `config/auditoria.php` geram a auditoria sozinhos. **Numa tabela auditada, não grave com SQL cru (`DB::execute`)**: ele não é auditado. Ver [AUDITORIA.md](AUDITORIA.md).
 
 ## MySQL x PostgreSQL x SQLite
 
@@ -142,7 +158,7 @@ O código acima funciona nos três bancos. O query builder resolve sozinho as di
 
 ## Scripts SQL e migrações
 
-Ficam em `database/sqlite/`, `database/mysql/` e `database/pgsql/`, numerados (`001_usuarios.sql`, `002_produtos.sql`...). Toda mudança de estrutura ganha um arquivo novo **para cada banco**, com o mesmo nome nos três. Nunca edite um arquivo que já foi aplicado: crie outro.
+Ficam em `database/sqlite/`, `database/mysql/` e `database/pgsql/` (os da auditoria, em `database/auditoria/<driver>/`), numerados (`001_usuarios.sql`, `002_produtos.sql`...). Toda mudança de estrutura ganha um arquivo novo **para cada banco**, com o mesmo nome nos três. Nunca edite um arquivo que já foi aplicado: crie outro.
 
 Para aplicar os scripts pendentes:
 
@@ -155,6 +171,7 @@ APP_HOST=sistema.cliente.com.br php scripts/migrar.php   # só um domínio
 - Os scripts rodam em ordem de nome, cada um seguido do seu registro em `migracoes`.
 - Se um script falha, o comando para naquele domínio, mostra o erro e segue para os próximos domínios (saída com código 1). No SQLite e no PostgreSQL o script com erro é desfeito inteiro. **No MySQL não:** `CREATE`/`ALTER` fazem commit sozinhos, então corrija à mão o que ficou pela metade antes de rodar de novo.
 - O código fica em `DB::migrar()` (`core/database/DB.php`), o mesmo usado na criação automática do SQLite.
+- O comando também aplica `database/auditoria/<driver>/` na conexão `auditoria`, que é o mesmo banco quando não há `AUDITORIA_DB_*`. Esses scripts são registrados com a pasta na frente: `auditoria/001_auditoria.sql`.
 
 ## Tabelas do sistema
 
@@ -166,6 +183,7 @@ APP_HOST=sistema.cliente.com.br php scripts/migrar.php   # só um domínio
 | `perfis` | 003 | perfis de acesso; o script cria o "Administrador" |
 | `perfil_permissoes` | 003 | `perfil_id` + `permissao` (nome livre; `*` = tudo) |
 | `migracoes` | `migrar.php` | scripts já aplicados |
+| `auditoria` | `auditoria/001` | quem incluiu, alterou ou excluiu cada registro ([AUDITORIA.md](AUDITORIA.md)); no banco de auditoria, se houver |
 
 O `004_seguranca.sql` grava os e-mails em minúsculas e cria o índice único `uq_usuarios_email`. Se o banco tiver e-mails repetidos, o script falha naquele domínio. Para achar os repetidos, corrija os cadastros e rode o `migrar.php` de novo:
 

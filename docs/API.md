@@ -307,3 +307,5 @@ Use try/catch só quando for **tratar** o erro de verdade, por exemplo tentar ou
 | PUT | `/api/usuarios/{id}/ativar` | `usuarios` | libera o acesso de novo |
 | PUT | `/api/usuarios/{id}/desligar-dois-fatores` | `usuarios` | desliga a verificação em 2 etapas do usuário (perdeu o celular ou o e-mail): ele volta a entrar só com a senha |
 | POST | `/api/usuarios/{id}/enviar-link` | `usuarios` | envia o link de "definir senha" (usuário ativo e com e-mail; até 3 em 15 min; 503 se o e-mail falhar) |
+| GET | `/api/auditoria` | `auditoria` | listagem da auditoria ([Listagens](#listagens), grade `config/grades/auditoria.php`), com o botão Detalhes. Ver [AUDITORIA.md](AUDITORIA.md) |
+| GET | `/api/auditoria/{id}` | `auditoria` | um registro com `valores` (`[{ campo, titulo, de, para, mudou }]`), `historico` (a vida do registro: todos os eventos da mesma tabela e id) e `mesma_operacao` (o que foi gravado na mesma requisição). Não há rota para alterar ou apagar |

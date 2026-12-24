@@ -8,6 +8,7 @@
  * @var core\Router $router
  */
 
+use src\modules\auditoria\controller\AuditoriaController;
 use src\modules\auth\controller\AuthController;
 use src\modules\home\controller\HomeController;
 use src\modules\menu\controller\MenuController;
@@ -47,3 +48,8 @@ $router->put('/api/usuarios/{id}/ativar', [UsuarioController::class, 'ativar'], 
 $router->put('/api/usuarios/{id}/desativar', [UsuarioController::class, 'desativar'], $usuarios);
 $router->post('/api/usuarios/{id}/enviar-link', [UsuarioController::class, 'enviarLink'], $usuarios);
 $router->put('/api/usuarios/{id}/desligar-dois-fatores', [UsuarioController::class, 'desligarDoisFatores'], $usuarios);
+
+// Auditoria: somente leitura (não há rota para alterar ou apagar)
+$auditoria = ['auth', 'permissao:auditoria'];
+$router->get('/api/auditoria', [AuditoriaController::class, 'index'], $auditoria);
+$router->get('/api/auditoria/{id}', [AuditoriaController::class, 'show'], $auditoria);

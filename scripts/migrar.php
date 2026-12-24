@@ -1,6 +1,7 @@
 <?php
 
-// Aplica os scripts pendentes de database/<driver>/ no banco de cada domínio.
+// Aplica os scripts pendentes de database/<driver>/ no banco de cada domínio e os de
+// database/auditoria/<driver>/ no banco de auditoria (AUDITORIA_DB_*; sem ele, o mesmo banco).
 // Uso: php scripts/migrar.php                     (todos os domínios de config/clients/)
 //      APP_HOST=<dominio> php scripts/migrar.php  (só esse domínio)
 
@@ -30,7 +31,7 @@ if (!getenv('APP_HOST')) {
 $dominio = Config::host();
 
 try {
-    $aplicados = DB::migrar();
+    $aplicados = [...DB::migrar(), ...DB::em('auditoria', fn () => DB::migrar('auditoria'))];
 } catch (Throwable $e) {
     fwrite(STDERR, "[$dominio] ERRO: {$e->getMessage()}" . PHP_EOL);
     exit(1);
