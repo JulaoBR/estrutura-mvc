@@ -6,14 +6,22 @@ export type Usuario = {
   nome: string
   login: string
   email: string | null
+  dois_fatores: MetodoDoisFatores | null // verificação em 2 etapas ligada
   permissoes: string[] // do perfil; '*' = tudo
 }
+
+export type MetodoDoisFatores = 'email' | 'app'
 
 type AuthValor = {
   usuario: Usuario | null
   carregando: boolean
-  entrar: (login: string, senha: string) => Promise<void>
+  /** Por que a sessão caiu (ex.: "Sua conta foi acessada em outro dispositivo..."), para a tela de login. */
+  saida: string
+  /** Login e senha. Com a verificação em 2 etapas ligada, devolve o método e o login termina em confirmarCodigo(). */
+  entrar: (login: string, senha: string) => Promise<MetodoDoisFatores | null>
+  confirmarCodigo: (codigo: string) => Promise<void>
   sair: () => Promise<void>
+  atualizar: (usuario: Usuario) => void // depois de salvar o próprio perfil (nome no topo etc.)
 }
 
 const AuthContext = createContext<AuthValor | null>(null)
@@ -21,6 +29,7 @@ const AuthContext = createContext<AuthValor | null>(null)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [usuario, setUsuario] = useState<Usuario | null>(null)
   const [carregando, setCarregando] = useState(true)
+  const [saida, setSaida] = useState('')
 
   // A sessão (cookie) é a fonte da verdade: ao abrir, pergunta ao backend quem está logado.
   useEffect(() => {
@@ -31,24 +40,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    const expirou = () => setUsuario(null)
+    const expirou = (e: Event) => {
+      setSaida((e as CustomEvent<string | undefined>).detail ?? '')
+      setUsuario(null)
+    }
     window.addEventListener('sessao-expirada', expirou)
     return () => window.removeEventListener('sessao-expirada', expirou)
   }, [])
 
   async function entrar(login: string, senha: string) {
-    setUsuario((await post<Usuario>('/auth/login', { login, senha })).dados)
+    const { dados } = await post<Usuario | { dois_fatores: MetodoDoisFatores }>('/auth/login', { login, senha })
+    if ('dois_fatores' in dados && !('id' in dados)) return dados.dois_fatores
+    setSaida('')
+    setUsuario(dados as Usuario)
+    return null
+  }
+
+  async function confirmarCodigo(codigo: string) {
+    setUsuario((await post<Usuario>('/auth/codigo', { codigo })).dados)
+    setSaida('')
   }
 
   async function sair() {
     try {
       await post('/auth/logout')
     } finally {
+      setSaida('')
       setUsuario(null)
     }
   }
 
-  return <AuthContext.Provider value={{ usuario, carregando, entrar, sair }}>{children}</AuthContext.Provider>
+  return (
+    <AuthContext.Provider value={{ usuario, carregando, saida, entrar, confirmarCodigo, sair, atualizar: setUsuario }}>
+      {children}
+    </AuthContext.Provider>
+  )
 }
 
 export function useAuth(): AuthValor {

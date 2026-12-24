@@ -5,6 +5,7 @@ namespace src\modules\usuarios\services;
 use core\database\DB;
 use core\HttpException;
 use src\modules\auth\models\Usuario;
+use src\modules\auth\services\DoisFatoresService;
 use src\modules\auth\services\SenhaService;
 
 /** Cadastro de usuários pela tela de administração (permissão 'usuarios'). */
@@ -28,6 +29,7 @@ class UsuarioService
      */
     public static function criar(array $dados, string $ip): array
     {
+        $dados['email'] = mb_strtolower((string) $dados['email']);
         self::validar($dados);
 
         $id = Usuario::create([
@@ -49,7 +51,12 @@ class UsuarioService
     public static function atualizar(string $id, array $dados): array
     {
         $usuario = self::buscar($id);
+        $dados['email'] = mb_strtolower((string) $dados['email']);
         self::validar($dados, $usuario['id']);
+
+        if ($dados['email'] === '' && $usuario['dois_fatores'] === 'email') {
+            throw new HttpException('Verifique os campos informados.', 422, ['email' => 'A verificação em 2 etapas deste usuário usa o e-mail: desligue-a antes.']);
+        }
 
         // Evita que o administrador tire o próprio acesso à tela por engano.
         if (self::ehOProprio($usuario) && (string) $dados['perfil_id'] !== (string) $usuario['perfil_id']) {
@@ -106,6 +113,13 @@ class UsuarioService
     }
 
     /** Regras que o Validator não cobre. */
+    /** Para quem perdeu o celular ou o acesso ao e-mail: volta a entrar só com a senha. */
+    public static function desligarDoisFatores(string $id): void
+    {
+        $usuario = self::buscar($id);
+        DoisFatoresService::desligar($usuario['id'], "pelo administrador #{$_SESSION['user_id']}");
+    }
+
     private static function validar(array $dados, int|string|null $id = null): void
     {
         $erros = [];
@@ -114,6 +128,10 @@ class UsuarioService
             $erros['login'] = 'Use só letras sem acento, números e . _ - @';
         } elseif (DB::first('SELECT id FROM usuarios WHERE LOWER(login) = LOWER(?) AND id <> ?', [$dados['login'], $id ?? 0])) {
             $erros['login'] = 'Já existe um usuário com este login.';
+        }
+
+        if ($dados['email'] !== '' && Usuario::emailEmUso($dados['email'], $id)) {
+            $erros['email'] = 'Já existe um usuário com este e-mail.';
         }
 
         $perfil = (string) $dados['perfil_id'];

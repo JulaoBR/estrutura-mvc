@@ -5,15 +5,23 @@ import { useAuth } from '../auth/AuthContext'
 
 type Dados = { nome: string; login: string; email: string; perfil_id: string }
 type Perfil = { id: number; nome: string }
-type UsuarioApi = { nome: string; login: string; email: string | null; perfil_id: number | null; ativo: number | boolean }
-/** Como está gravado no banco: decide os botões de Desativar/Ativar e Enviar link. */
-type Situacao = { ativo: boolean; email: string }
+type UsuarioApi = {
+  nome: string
+  login: string
+  email: string | null
+  perfil_id: number | null
+  ativo: number | boolean
+  dois_fatores: 'email' | 'app' | null
+}
+/** Como está gravado no banco: decide os botões de Desativar/Ativar, Enviar link e Desligar 2 etapas. */
+type Situacao = { ativo: boolean; email: string; doisFatores: boolean }
 
 const VAZIO: Dados = { nome: '', login: '', email: '', perfil_id: '' }
 
 /**
  * Criar (id null) ou editar usuário. Registrado em src/cadastros.ts; abre como tela ou modal
- * conforme o botão no UsuarioController. Na edição, o rodapé tem Enviar link e Desativar/Ativar.
+ * conforme o botão no UsuarioController. Na edição, o rodapé tem Enviar link, Desativar/Ativar e,
+ * se estiver ligada, Desativar verificação em 2 etapas (para quem perdeu o celular ou o e-mail).
  */
 export default function FormUsuario({ id }: { id: string | null }) {
   const { usuario: logado } = useAuth()
@@ -29,7 +37,7 @@ export default function FormUsuario({ id }: { id: string | null }) {
       get<UsuarioApi>(`/usuarios/${encodeURIComponent(id)}`)
         .then((u) => {
           carregar({ nome: u.nome, login: u.login, email: u.email ?? '', perfil_id: String(u.perfil_id ?? '') })
-          setSituacao({ ativo: Boolean(Number(u.ativo)), email: u.email ?? '' })
+          setSituacao({ ativo: Boolean(Number(u.ativo)), email: u.email ?? '', doisFatores: Boolean(u.dois_fatores) })
         })
         .catch((e) => setErro(mensagemErro(e)))
     }
@@ -42,6 +50,17 @@ export default function FormUsuario({ id }: { id: string | null }) {
       rotulo: 'Enviar link de senha',
       confirmar: `Enviar para ${situacao.email} o link para definir a senha?`,
       executar: () => post(`${url}/enviar-link`),
+    })
+  }
+  if (situacao?.doisFatores) {
+    acoes.push({
+      rotulo: 'Desativar verificação em 2 etapas',
+      confirmar: `Desativar a verificação em 2 etapas de ${dados?.nome}? O login passa a pedir só a senha, até ele ligar de novo.`,
+      executar: async () => {
+        const resultado = await put(`${url}/desligar-dois-fatores`)
+        setSituacao({ ...situacao, doisFatores: false })
+        return resultado
+      },
     })
   }
   if (situacao && !proprio) {

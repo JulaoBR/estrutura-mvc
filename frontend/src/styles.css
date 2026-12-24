@@ -742,27 +742,98 @@ a.notificacao:hover {
   gap: var(--espaco);
 }
 
-.perfil {
-  display: flex;
-  align-items: flex-start;
-  gap: calc(var(--espaco) * 1.5);
-  max-width: 560px;
-  flex-wrap: wrap;
-}
-
-.perfil-dados {
+/* Meu perfil: "Seus dados" e "Trocar a senha" lado a lado; um embaixo do outro em tela estreita */
+.perfil-blocos {
   display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 10px var(--espaco);
-  margin: 0;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: var(--espaco);
+  align-items: start;
+  margin-top: var(--espaco);
 }
 
-.perfil-dados dt {
+.perfil-blocos h2 {
+  margin: 0 0 var(--espaco);
+  font-size: 1.1rem;
+}
+
+/* Abas (Meu perfil): role=tablist; a aba ativa tem aria-selected=true */
+.abas {
+  display: flex;
+  gap: 4px;
+  margin-top: var(--espaco);
+  border-bottom: 1px solid var(--cor-borda);
+}
+
+.aba {
+  padding: 10px 16px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: none;
   color: var(--cor-texto-suave);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
 }
 
-.perfil-dados dd {
-  margin: 0;
+.aba:hover {
+  color: var(--cor-texto);
+}
+
+.aba[aria-selected='true'] {
+  color: var(--cor-primaria);
+  border-bottom-color: var(--cor-primaria);
+}
+
+/* Verificação em 2 etapas */
+.opcoes-metodo {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 var(--espaco);
+  padding: 0;
+  border: 0;
+}
+
+.opcoes-metodo legend {
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.qr-totp {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-bottom: var(--espaco);
+}
+
+.qr-totp img {
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+}
+
+.chave-totp {
+  font-family: ui-monospace, monospace;
+  letter-spacing: 1px;
+  color: var(--cor-texto);
+  word-break: break-all;
+}
+
+/* Campo do código de 6 dígitos (login e Meu perfil) */
+.campo-codigo {
+  font-size: 1.4rem;
+  letter-spacing: 6px;
+  text-align: center;
+}
+
+.perfil-cabecalho {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco);
+  margin-bottom: var(--espaco);
+}
+
+.perfil-cabecalho small {
+  display: block;
 }
 
 .numero {

@@ -30,6 +30,12 @@ if (mb_strlen($senha) < 8) {
     exit(1);
 }
 
+$email = $email ? mb_strtolower(trim($email)) : null;
+if ($email && Usuario::emailEmUso($email)) {
+    fwrite(STDERR, "Já existe um usuário com o e-mail $email.\n");
+    exit(1);
+}
+
 $perfil = DB::table('perfis')->select('id')->where('nome', 'Administrador')->first();
 if (!$perfil) {
     fwrite(STDERR, "Perfil 'Administrador' não encontrado. Rode php scripts/migrar.php.\n");

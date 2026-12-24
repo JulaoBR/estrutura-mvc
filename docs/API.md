@@ -282,18 +282,26 @@ Use try/catch só quando for **tratar** o erro de verdade, por exemplo tentar ou
 
 | Método | Rota | Acesso | Descrição |
 |---|---|---|---|
-| GET | `/api/auth/me` | pública | usuário logado (com `permissoes`, ex.: `["*"]`) ou `null` |
-| POST | `/api/auth/login` | pública | `{ login, senha }` → usuário, no mesmo formato do `/me` |
+| GET | `/api/auth/me` | pública | usuário logado (com `permissoes`, ex.: `["*"]`, e `dois_fatores`: `null`, `'email'` ou `'app'`) ou `null` |
+| POST | `/api/auth/login` | pública | `{ login, senha }` → usuário, no mesmo formato do `/me`. Com a verificação em 2 etapas ligada, devolve `{ dois_fatores: 'email' \| 'app' }` e ainda não loga (e-mail: o código já foi enviado; 503 se o envio falhar). Entrar derruba a sessão do mesmo usuário em outro dispositivo |
+| POST | `/api/auth/codigo` | pública | `{ codigo }` → 2ª etapa do login: usuário logado. Código errado: 422 em `codigo`; 5 erros → 429 e precisa entrar de novo; tentativa expirada (10 min) ou inexistente → 400 |
+| POST | `/api/auth/codigo/reenviar` | pública | novo código por e-mail para o login pendente (até 3) |
 | POST | `/api/auth/logout` | logado | encerra a sessão |
 | POST | `/api/auth/esqueci-senha` | pública | `{ email }` → envia o link de nova senha (resposta igual exista ou não o e-mail) |
 | POST | `/api/auth/redefinir-senha` | pública | `{ token, senha }` → troca a senha (mínimo 8 caracteres) |
 | GET | `/api/menu` | logado | menu lateral (`config/menu.php` ou o do cliente), só com os itens que o usuário pode ver |
 | GET | `/api/home` | logado | dados da tela inicial |
+| PUT | `/api/perfil` | logado | `{ nome, email }` do próprio usuário → usuário, no mesmo formato do `/me`. E-mail opcional (vazio = sem e-mail), único no sistema e gravado em minúsculas; não pode ficar vazio com a verificação por e-mail ligada. Login e perfil só mudam por `/api/usuarios` |
+| PUT | `/api/perfil/senha` | logado | `{ senha_atual, senha }` → troca a própria senha (mínimo 8 caracteres, diferente da atual). Senha atual errada: 422 em `senha_atual`; 5 erros em 15 min → 429. Invalida os links de "definir senha" pendentes, renova a sessão e derruba as dos outros dispositivos |
+| POST | `/api/perfil/dois-fatores` | logado | `{ metodo: 'email' \| 'app', senha_atual }` → 1º passo para ligar a verificação em 2 etapas. App: `{ segredo, uri }` (a `uri` `otpauth://` vira o QR code); e-mail: `{ email }`, com o código enviado. Senha conferida como em `/perfil/senha` |
+| POST | `/api/perfil/dois-fatores/confirmar` | logado | `{ codigo }` → liga a verificação; devolve o usuário (`dois_fatores` preenchido). Mesmos limites do `/auth/codigo` |
+| PUT | `/api/perfil/dois-fatores/desligar` | logado | `{ senha_atual }` → desliga; devolve o usuário |
 | GET | `/api/usuarios` | `usuarios` | listagem de usuários ([Listagens](#listagens), grade `config/grades/usuarios.php`), com o botão Editar (Enviar link, Desativar e Ativar ficam no formulário) |
 | GET | `/api/usuarios/perfis` | `usuarios` | `[{ id, nome }]` para o campo Perfil do formulário |
 | GET | `/api/usuarios/{id}` | `usuarios` | um usuário (sem a senha) |
-| POST | `/api/usuarios` | `usuarios` | `{ nome, login, email, perfil_id }` → cria **sem senha** e envia o link para definir a senha. E-mail obrigatório. Se o e-mail não sair, o usuário é criado assim mesmo e a mensagem avisa |
-| PUT | `/api/usuarios/{id}` | `usuarios` | `{ nome, login, email, perfil_id }`. Login único (sem diferenciar maiúsculas). Ninguém muda o próprio perfil |
+| POST | `/api/usuarios` | `usuarios` | `{ nome, login, email, perfil_id }` → cria **sem senha** e envia o link para definir a senha. E-mail obrigatório e único (gravado em minúsculas). Se o e-mail não sair, o usuário é criado assim mesmo e a mensagem avisa |
+| PUT | `/api/usuarios/{id}` | `usuarios` | `{ nome, login, email, perfil_id }`. Login e e-mail únicos (sem diferenciar maiúsculas). Ninguém muda o próprio perfil |
 | PUT | `/api/usuarios/{id}/desativar` | `usuarios` | bloqueia o login, e a sessão aberta cai na próxima requisição. Ninguém desativa a si mesmo |
 | PUT | `/api/usuarios/{id}/ativar` | `usuarios` | libera o acesso de novo |
+| PUT | `/api/usuarios/{id}/desligar-dois-fatores` | `usuarios` | desliga a verificação em 2 etapas do usuário (perdeu o celular ou o e-mail): ele volta a entrar só com a senha |
 | POST | `/api/usuarios/{id}/enviar-link` | `usuarios` | envia o link de "definir senha" (usuário ativo e com e-mail; até 3 em 15 min; 503 se o e-mail falhar) |

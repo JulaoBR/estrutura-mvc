@@ -160,11 +160,20 @@ APP_HOST=sistema.cliente.com.br php scripts/migrar.php   # só um domínio
 
 | Tabela | Script | Para quê |
 |---|---|---|
-| `usuarios` | 001 | login, nome, e-mail, hash da senha, `ativo` e `perfil_id` (003) |
+| `usuarios` | 001 | login, nome, e-mail (único, em minúsculas, 004), hash da senha, `ativo`, `perfil_id` (003), `sessao_hash` e as colunas `dois_fatores*` (004) |
 | `login_tentativas` | 001 | falhas de login, para o limite de tentativas |
 | `senha_recuperacoes` | 002 | links de "esqueci minha senha" (só o hash do token) |
 | `perfis` | 003 | perfis de acesso; o script cria o "Administrador" |
 | `perfil_permissoes` | 003 | `perfil_id` + `permissao` (nome livre; `*` = tudo) |
 | `migracoes` | `migrar.php` | scripts já aplicados |
+
+O `004_seguranca.sql` grava os e-mails em minúsculas e cria o índice único `uq_usuarios_email`. Se o banco tiver e-mails repetidos, o script falha naquele domínio. Para achar os repetidos, corrija os cadastros e rode o `migrar.php` de novo:
+
+```sql
+SELECT LOWER(TRIM(email)) AS email, COUNT(*) FROM usuarios
+WHERE email IS NOT NULL GROUP BY LOWER(TRIM(email)) HAVING COUNT(*) > 1;
+```
+
+Ao publicar o 004, todos os usuários logados precisam entrar de novo uma vez (as sessões antigas não têm o token da sessão única).
 
 O `003_perfis.sql` colocou no perfil Administrador todos os usuários que já existiam, para ninguém perder o acesso que tinha. Usuário com `perfil_id` nulo não tem nenhuma permissão: só vê o que não exige permissão.

@@ -6,6 +6,7 @@ use core\Request;
 use core\Response;
 use core\Validator;
 use src\modules\auth\services\AuthService;
+use src\modules\auth\services\DoisFatoresService;
 use src\modules\auth\services\SenhaService;
 
 class AuthController
@@ -17,9 +18,24 @@ class AuthController
             'senha' => 'required|max:255',
         ]);
 
-        $usuario = AuthService::login($dados['login'], $dados['senha'], Request::ip());
+        $resultado = AuthService::login($dados['login'], $dados['senha'], Request::ip());
 
-        Response::ok($usuario, 'Login realizado com sucesso.');
+        // Com a verificação em 2 etapas ligada, vem { dois_fatores } e o login termina em /api/auth/codigo.
+        Response::ok($resultado, isset($resultado['dois_fatores']) ? 'Informe o código de verificação.' : 'Login realizado com sucesso.');
+    }
+
+    public function codigo(Request $request): void
+    {
+        $dados = Validator::validate($request->input(), ['codigo' => 'required|max:10']);
+
+        Response::ok(DoisFatoresService::confirmarLogin($dados['codigo']), 'Login realizado com sucesso.');
+    }
+
+    public function reenviarCodigo(): void
+    {
+        DoisFatoresService::reenviarCodigo();
+
+        Response::ok(null, 'Enviamos um novo código para o seu e-mail.');
     }
 
     public function logout(): void

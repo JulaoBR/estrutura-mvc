@@ -11,10 +11,11 @@ type Resposta<T> = {
 // O axios lê o cookie XSRF-TOKEN e envia o header X-XSRF-TOKEN sozinho (mesma origem).
 const api = axios.create({ baseURL: `${import.meta.env.BASE_URL}api`, withCredentials: true })
 
-// 401 fora das rotas de login = sessão expirou. O AuthContext escuta e volta para o login.
+// 401 fora das rotas de login = sessão expirou (ou a conta entrou em outro dispositivo). O AuthContext
+// escuta, volta para o login e mostra a mensagem do backend (detail).
 api.interceptors.response.use(undefined, (erro) => {
   if (erro.response?.status === 401 && !erro.config?.url?.startsWith('/auth/')) {
-    window.dispatchEvent(new Event('sessao-expirada'))
+    window.dispatchEvent(new CustomEvent('sessao-expirada', { detail: erro.response.data?.message }))
   }
   return Promise.reject(erro)
 })

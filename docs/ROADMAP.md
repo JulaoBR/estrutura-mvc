@@ -18,7 +18,10 @@ Vale para todos os itens a regra do projeto: nada é criado sem uso real (ver [C
 - Logs configuráveis.
 - Migrações: `php scripts/migrar.php` aplica os scripts SQL pendentes em todos os bancos.
 - Menu de até 3 níveis vindo do backend, com pesquisa.
-- Menu do usuário e perfil (só leitura).
+- Menu do usuário e Meu perfil (abas Informações e Segurança): o próprio usuário altera nome, e-mail, senha e a verificação em 2 etapas.
+- Sessão única: entrar em outro dispositivo derruba a sessão anterior. Trocar a senha derruba os outros dispositivos.
+- Verificação em 2 etapas opcional, por e-mail ou app autenticador (TOTP), que o administrador pode desligar.
+- E-mail único entre os usuários.
 - Perfis e permissões: middleware `permissao:<nome>` nas rotas e filtro do menu.
 - Listagem padrão (`Listagem::consultar()` + `<Grade>`): busca, condições, ordenação, até 2000 linhas por página e botões por linha.
 - Cadastro de usuários na tela: criar, editar, ativar, desativar e enviar o link de "definir senha".
@@ -29,7 +32,6 @@ Vale para todos os itens a regra do projeto: nada é criado sem uso real (ver [C
 **O que falta:**
 
 - Uma rota inexistente redireciona para o início, em vez de mostrar uma página de "não encontrada".
-- O perfil não permite trocar a senha.
 - Não há testes automatizados.
 - Notificações e dados da empresa ainda não têm backend.
 
@@ -126,11 +128,13 @@ Estes itens destravam os das fases seguintes.
 - Na grade, os botões por linha são só ícones, à esquerda. Enviar link, Desativar e Ativar ficam no rodapé do formulário de edição, porque são ações do registro.
 - **Ficaram para quando houver uso real** o hook `usePermissao()` e a chave `permissao` nos botões. Hoje, tudo na tela exige a mesma permissão da rota (`usuarios`), então nenhum dos dois esconderia nada. Eles entram junto com a primeira tela que tiver botões com permissões diferentes.
 
-### [ ] 4. Meu perfil completo
+### [x] 4. Meu perfil completo
 
 - Trocar a senha. Pede a senha atual.
 - Editar nome e e-mail.
 - A foto fica para depois, junto com o upload da logo da empresa (item 8), porque o mesmo código de upload serve aos dois.
+
+**Como ficou:** `PUT /api/perfil` e `PUT /api/perfil/senha` (módulo `src/modules/perfil/`), só com login, sem permissão. A senha atual errada conta num limite de 5 em 15 minutos. Trocar a senha invalida os links de "definir senha" pendentes e renova a sessão. As outras sessões abertas do usuário continuam: encerrá-las é o item 11. Login e perfil continuam mudando só pela tela de usuários.
 
 ### [ ] 5. Página "não encontrada"
 
@@ -207,9 +211,7 @@ O frontend já está pronto, e o formato esperado da API está em [FRONTEND.md](
 ### [ ] 11. Segurança extra
 
 - Headers `Content-Security-Policy` e `Strict-Transport-Security` (HSTS) em `public/index.php`.
-- Encerrar as sessões abertas quando a senha muda:
-  - coluna `usuarios.sessao_versao`;
-  - o `AuthMiddleware` confere essa versão a cada requisição.
+- ~~Encerrar as sessões abertas quando a senha muda~~: feito com a sessão única (`usuarios.sessao_hash`, script 004).
 
 ### [ ] 12. Rota de status
 

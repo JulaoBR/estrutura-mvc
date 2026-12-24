@@ -5,10 +5,11 @@ type Props = {
   valor: string
   onChange: (valor: string) => void
   autoComplete: 'current-password' | 'new-password'
+  erro?: string // erro do campo (ex.: 422 do backend), logo abaixo
 }
 
 // Campo de senha com botão para mostrar/ocultar o que foi digitado.
-export default function CampoSenha({ rotulo, valor, onChange, autoComplete }: Props) {
+export default function CampoSenha({ rotulo, valor, onChange, autoComplete, erro }: Props) {
   const [visivel, setVisivel] = useState(false)
 
   return (
@@ -38,6 +39,7 @@ export default function CampoSenha({ rotulo, valor, onChange, autoComplete }: Pr
           </svg>
         </button>
       </span>
+      {erro && <small className="campo-erro">{erro}</small>}
     </label>
   )
 }

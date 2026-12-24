@@ -16,6 +16,13 @@ class AuthService
     // ser igual ao de senha errada (não revela quais logins existem).
     private const HASH_FALSO = '$2y$10$BdKzN2FqlogdjWhOb6YAieaRauqtSQET1WRyV1.gSMWVflrnGwu5m';
 
+    /** Por que a sessão caiu nesta requisição (mensagem do 401 no AuthMiddleware). */
+    private static ?string $motivoSaida = null;
+
+    /**
+     * Confere login e senha. Devolve o usuário logado ou, com a verificação em 2 etapas ligada,
+     * ['dois_fatores' => 'email'|'app']: o login só termina com o código (DoisFatoresService).
+     */
     public static function login(string $login, string $senha, string $ip): array
     {
         $desde = date('Y-m-d H:i:s', time() - self::JANELA_MINUTOS * 60);
@@ -30,7 +37,7 @@ class AuthService
             throw new HttpException('Muitas tentativas. Aguarde ' . self::JANELA_MINUTOS . ' minutos e tente novamente.', 429);
         }
 
-        $usuario = Usuario::query()->select('id', 'senha_hash', 'ativo')->where('login', $login)->first();
+        $usuario = Usuario::query()->select('id', 'nome', 'login', 'email', 'senha_hash', 'ativo', 'dois_fatores')->where('login', $login)->first();
         $senhaOk = password_verify($senha, $usuario['senha_hash'] ?? self::HASH_FALSO);
 
         if (!$usuario || !$senhaOk || !$usuario['ativo']) {
@@ -43,22 +50,57 @@ class AuthService
             Usuario::update($usuario['id'], ['senha_hash' => password_hash($senha, PASSWORD_DEFAULT)]);
         }
 
+        if ($usuario['dois_fatores']) {
+            return DoisFatoresService::iniciarLogin($usuario);
+        }
+
         DB::table('login_tentativas')->where('login', $login)->where('ip', $ip)->delete();
 
-        Session::regenerate();
-        $_SESSION['user_id'] = $usuario['id'];
+        return self::concluirLogin($usuario['id']);
+    }
+
+    /** Loga o usuário nesta sessão e derruba as sessões dele em outros dispositivos (sessão única). */
+    public static function concluirLogin(int|string $id): array
+    {
+        $_SESSION['user_id'] = $id;
+        self::renovarSessao();
 
         return self::usuarioLogado();
     }
 
+    /**
+     * Novo id de sessão e novo token. Só o hash do token fica no banco (usuarios.sessao_hash);
+     * qualquer outra sessão do usuário, com o token antigo, cai na próxima requisição.
+     */
+    public static function renovarSessao(): void
+    {
+        Session::regenerate();
+        $token = bin2hex(random_bytes(32));
+        Usuario::update($_SESSION['user_id'], ['sessao_hash' => hash('sha256', $token)]);
+        $_SESSION['sessao_token'] = $token;
+    }
+
     public static function logout(): void
     {
+        // Só limpa o hash se ele for desta sessão (outra sessão mais nova pode estar valendo).
+        if (!empty($_SESSION['user_id']) && !empty($_SESSION['sessao_token'])) {
+            DB::table('usuarios')
+                ->where('id', $_SESSION['user_id'])
+                ->where('sessao_hash', hash('sha256', $_SESSION['sessao_token']))
+                ->update(['sessao_hash' => null]);
+        }
         Session::destroy();
+    }
+
+    public static function motivoSaida(): ?string
+    {
+        return self::$motivoSaida;
     }
 
     /**
      * Usuário da sessão com a lista de permissões do seu perfil, ou null.
-     * Lido do banco a cada requisição: um usuário desativado (ou removido) perde a sessão na hora.
+     * Lido do banco a cada requisição: um usuário desativado (ou removido) perde a sessão na hora,
+     * e a sessão cujo token não é o último gravado (login em outro dispositivo) também.
      */
     public static function usuarioLogado(): ?array
     {
@@ -66,12 +108,24 @@ class AuthService
             return null;
         }
 
-        $usuario = Usuario::find($_SESSION['user_id']);
+        $usuario = Usuario::query()->select(...[...Usuario::COLUNAS, 'sessao_hash'])->where('id', $_SESSION['user_id'])->first();
         if (!$usuario || !$usuario['ativo']) {
             sys_security("Sessão encerrada: usuário #{$_SESSION['user_id']} desativado ou removido");
             Session::destroy();
             return null;
         }
+
+        if (!hash_equals((string) $usuario['sessao_hash'], hash('sha256', (string) ($_SESSION['sessao_token'] ?? '')))) {
+            // Hash vazio: senha redefinida pelo link ou sessão de antes da sessão única; a mensagem padrão serve.
+            if ($usuario['sessao_hash']) {
+                sys_security("Sessão encerrada: login do usuário {$usuario['login']} em outro dispositivo");
+                self::$motivoSaida = 'Sua conta foi acessada em outro dispositivo. Faça login novamente.';
+            }
+            Session::destroy();
+            return null;
+        }
+
+        unset($usuario['sessao_hash']);
 
         return $usuario + ['permissoes' => self::permissoes()];
     }

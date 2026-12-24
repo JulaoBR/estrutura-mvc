@@ -6,6 +6,7 @@ import { CADASTROS } from './cadastros'
 import Home from './modules/home/Home'
 import EsqueciSenha from './modules/auth/EsqueciSenha'
 import Login from './modules/auth/Login'
+import VerificarCodigo from './modules/auth/VerificarCodigo'
 import RedefinirSenha from './modules/auth/RedefinirSenha'
 import Perfil from './modules/perfil/Perfil'
 import Usuarios from './modules/usuarios/Usuarios'
@@ -22,6 +23,7 @@ export default function App() {
     return (
       <Routes>
         <Route path="/login" element={<Login />} />
+        <Route path="/login/codigo" element={<VerificarCodigo />} />
         <Route path="/esqueci-senha" element={<EsqueciSenha />} />
         <Route path="/redefinir-senha" element={<RedefinirSenha />} />
         <Route path="*" element={<Navigate to="/login" replace />} />

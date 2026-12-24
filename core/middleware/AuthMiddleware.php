@@ -12,7 +12,7 @@ class AuthMiddleware
     public function handle(Request $request): void
     {
         if (!AuthService::usuarioLogado()) {
-            throw new HttpException('Sessão expirada. Faça login novamente.', 401);
+            throw new HttpException(AuthService::motivoSaida() ?? 'Sessão expirada. Faça login novamente.', 401);
         }
     }
 }

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { mensagemErro } from '../../api'
 import { useAuth } from './AuthContext'
 import CampoSenha from './CampoSenha'
@@ -10,7 +10,8 @@ import TelaAcesso from './TelaAcesso'
 const CHAVE_LOGIN = 'login-lembrado'
 
 export default function Login() {
-  const { entrar } = useAuth()
+  const { entrar, saida } = useAuth()
+  const navigate = useNavigate()
   const aviso = (useLocation().state as { aviso?: string } | null)?.aviso
   const [login, setLogin] = useState(() => localStorage.getItem(CHAVE_LOGIN) ?? '')
   const [lembrar, setLembrar] = useState(() => localStorage.getItem(CHAVE_LOGIN) !== null)
@@ -23,9 +24,11 @@ export default function Login() {
     setErro('')
     setEnviando(true)
     try {
-      await entrar(login, senha)
+      const metodo = await entrar(login, senha)
       if (lembrar) localStorage.setItem(CHAVE_LOGIN, login)
       else localStorage.removeItem(CHAVE_LOGIN)
+      // Verificação em 2 etapas ligada: o login termina na tela do código.
+      if (metodo) navigate('/login/codigo', { state: { metodo } })
     } catch (err) {
       setErro(mensagemErro(err))
       setEnviando(false)
@@ -38,6 +41,12 @@ export default function Login() {
         {aviso && !erro && (
           <div className="alerta-sucesso" role="status">
             {aviso}
+          </div>
+        )}
+        {/* Sessão encerrada (ex.: a conta entrou em outro dispositivo) */}
+        {saida && !aviso && !erro && (
+          <div className="alerta-erro" role="alert">
+            {saida}
           </div>
         )}
 

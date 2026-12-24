@@ -70,6 +70,13 @@ class UsuarioController
         Response::ok(null, 'Usuário desativado.');
     }
 
+    public function desligarDoisFatores(Request $request): void
+    {
+        UsuarioService::desligarDoisFatores($request->params['id']);
+
+        Response::ok(null, 'Verificação em 2 etapas desligada. O usuário entra só com a senha.');
+    }
+
     public function enviarLink(Request $request): void
     {
         $usuario = UsuarioService::enviarLink($request->params['id'], Request::ip());

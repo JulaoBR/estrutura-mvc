@@ -30,6 +30,7 @@ O Apache serve os dois do mesmo lugar: o que começa com `/api` vai para o PHP e
 - Respostas JSON padronizadas, com tratamento de erros centralizado (controllers sem try/catch).
 - Logs diários em arquivo, com id da requisição e mascaramento de senhas.
 - Tela de login, home e perfil, com menu lateral recolhível e menu do usuário (avatar) no topo.
+- Sessão única por usuário e verificação em 2 etapas opcional (código por e-mail ou app autenticador).
 - Vários clientes com o mesmo código: cada domínio tem o seu `.env` em `config/clients/<dominio>/`, com o seu próprio banco.
 
 ## Primeiros passos

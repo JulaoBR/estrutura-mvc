@@ -40,7 +40,7 @@ class SenhaService
 
         DB::table('login_tentativas')->insert(['login' => self::CHAVE_TENTATIVA, 'ip' => $ip, 'criado_em' => date('Y-m-d H:i:s')]);
 
-        $usuarios = Usuario::query()->where('email', $email)->where('ativo', true)->get();
+        $usuarios = Usuario::query()->where('email', mb_strtolower($email))->where('ativo', true)->get(); // e-mail é único
 
         foreach ($usuarios as $usuario) {
             if (self::pedidosRecentes($usuario['id']) >= self::MAX_PEDIDOS) {
@@ -83,7 +83,8 @@ class SenhaService
         }
 
         DB::transaction(function () use ($usuario, $senha) {
-            Usuario::update($usuario['id'], ['senha_hash' => password_hash($senha, PASSWORD_DEFAULT)]);
+            // sessao_hash vazio: as sessões abertas do usuário (em qualquer dispositivo) caem.
+            Usuario::update($usuario['id'], ['senha_hash' => password_hash($senha, PASSWORD_DEFAULT), 'sessao_hash' => null]);
             // Invalida este e qualquer outro link pendente do usuário.
             DB::table('senha_recuperacoes')
                 ->where('usuario_id', $usuario['id'])

@@ -28,7 +28,7 @@ frontend/
     │   ├── Aviso.tsx       avisar('Salvo.'): mensagem rápida no canto; <Avisos /> no Layout
     │   └── Avatar.tsx      círculo com as iniciais do usuário
     └── modules/            mesmos módulos do backend (src/modules/)
-        ├── auth/           AuthContext, Login, EsqueciSenha, RedefinirSenha, TelaAcesso, CampoSenha
+        ├── auth/           AuthContext, Login, VerificarCodigo, EsqueciSenha, RedefinirSenha, TelaAcesso, CampoSenha
         ├── home/           Home.tsx
         ├── notificacoes/   Notificacoes.tsx (sino no topo)
         ├── perfil/         Perfil.tsx
@@ -74,16 +74,21 @@ try { ... } catch (e) {
 
 ## Autenticação
 
-O `useAuth()` devolve `{ usuario, carregando, entrar, sair }`.
+O `useAuth()` devolve `{ usuario, carregando, saida, entrar, confirmarCodigo, sair, atualizar }`.
+
+- `entrar(login, senha)` devolve `null` quando já logou, ou `'email'`/`'app'` quando a verificação em 2 etapas está ligada: aí o `Login` vai para `/login/codigo` (`VerificarCodigo.tsx`), que termina com `confirmarCodigo(codigo)`.
+- `saida`: por que a sessão caiu. Um 401 fora de `/auth/*` dispara o evento `sessao-expirada` com a mensagem do backend (ex.: "Sua conta foi acessada em outro dispositivo..."); o contexto limpa o usuário e o `Login` mostra a mensagem. Como a sessão é única, isso acontece na próxima ação do dispositivo que ficou para trás.
+- `atualizar(usuario)` troca o usuário guardado depois de uma alteração do próprio cadastro (ex.: o nome no topo, depois de salvar em Meu perfil).
 
 - Ao abrir, chama `GET /api/auth/me`. A sessão no servidor é a fonte da verdade: nada de token no `localStorage`.
 - O `App.tsx` monta conjuntos de rotas diferentes conforme o login: deslogado, só existem as telas de acesso (`/login`, `/esqueci-senha`, `/redefinir-senha`); logado, tudo fica dentro do `Layout`.
 
 ### Telas de acesso
 
-- **`TelaAcesso`:** card centralizado usado pelas três telas. O topo do card (`.login-logo`) é a área da logo da empresa; por enquanto mostra as iniciais de `VITE_APP_NAME`.
-- **`CampoSenha`:** campo de senha com botão de mostrar/ocultar (`aria-pressed`).
+- **`TelaAcesso`:** card centralizado usado pelas telas de acesso. O topo do card (`.login-logo`) é a área da logo da empresa; por enquanto mostra as iniciais de `VITE_APP_NAME`.
+- **`CampoSenha`:** campo de senha com botão de mostrar/ocultar (`aria-pressed`) e, opcional, o erro do campo (`erro`). Também usado em Meu perfil.
 - **Lembrar meu login:** guarda só o login no `localStorage` (`login-lembrado`) e preenche o campo na próxima vez. A senha **nunca** é guardada pelo sistema; o gerenciador de senhas do navegador continua funcionando pelos `autocomplete`.
+- **Código de verificação (`/login/codigo`):** 2ª etapa do login para quem ligou a verificação em 2 etapas. Campo de 6 dígitos (`autocomplete="one-time-code"`), "Reenviar código" no método e-mail e "Voltar para o login". Aberta sem o método no `state` (link direto), volta para o login.
 - **Esqueci minha senha:** `/esqueci-senha` pede o e-mail; o backend manda um link `/redefinir-senha?token=...`, que abre a tela de nova senha. Depois de salvar, volta para o login com aviso de sucesso.
 
 ## Layout
@@ -135,6 +140,17 @@ No canto direito do topo fica o avatar (iniciais do nome; no desktop, também o 
 - Fecha ao clicar fora, com `Esc` (o foco volta ao botão) ou ao navegar.
 - Para um novo item, adicione um `Link` com `role="menuitem"` e a classe `menu-suspenso-item` em `MenuUsuario`.
 - **Foto:** hoje o avatar mostra as iniciais. Quando o usuário tiver foto, ela entra no componente `Avatar`.
+
+### Meu perfil
+
+`modules/perfil/Perfil.tsx`, em `/perfil`, tem duas abas (`role="tablist"`, setas ←/→). A aba fica na URL (`/perfil?aba=seguranca`), então F5 e link direto abrem a aba certa.
+
+- **Informações:** nome e e-mail (`PUT /api/perfil`). O login aparece, mas só muda pela tela de usuários. Ao salvar, o `atualizar()` do `useAuth()` troca o nome no topo na hora.
+- **Segurança**, dois blocos lado a lado (um embaixo do outro em tela estreita):
+  - **Trocar a senha:** senha atual, nova e repetição (`PUT /api/perfil/senha`). A repetição é conferida no navegador; o resto, no backend, com o erro embaixo de cada campo. Depois de trocar, os campos são limpos e a sessão continua aberta (as de outros dispositivos caem).
+  - **Verificação em 2 etapas:** mostra se está ligada e por qual método. Ligar: escolher app autenticador ou e-mail + senha atual; no app, aparece o QR code (pacote `qrcode`, a partir da `uri` `otpauth://`) com a chave em texto embaixo; depois, o código de 6 dígitos. Desligar pede a senha atual.
+
+Não é uma tela de cadastro (não tem grade para voltar), por isso não usa o `Formulario`.
 
 ### Notificações
 
