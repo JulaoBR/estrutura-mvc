@@ -140,8 +140,7 @@ select {
 
 /* Tela de cadastro aberta na área de conteúdo: components/Formulario.tsx */
 .tela-formulario {
-  max-width: 640px;
-  margin-top: var(--espaco);
+  margin-top: var(--espaco); /* ocupa toda a largura da área de conteúdo */
 }
 
 /* Botões no fim do formulário, do Confirmar e do modal: Cancelar + ação principal */
