@@ -32,6 +32,7 @@ export type Coluna = {
   casas?: number // decimal
   rotulos?: [string, string] // booleano
   opcoes?: Opcao[] // lista
+  total?: boolean // inteiro e decimal: soma das linhas da página no rodapé
 }
 
 /** Botão, como o controller define em Listagem::consultar(..., acoes: [...], topo: [...]). */
@@ -179,6 +180,7 @@ export default function Grade({ url }: { url: string }) {
   const { colunas, acoes, topo } = definicao
   const temBusca = colunas.some((c) => c.busca)
   const filtraveis = colunas.filter((c) => c.filtro)
+  const temTotal = colunas.some((c) => c.total) && !!dados?.items.length
   const total = dados?.total ?? 0
   const ultimaPagina = Math.max(1, Math.ceil(total / porPagina))
   const primeiro = total ? (pagina - 1) * porPagina + 1 : 0
@@ -322,6 +324,18 @@ export default function Grade({ url }: { url: string }) {
               </tr>
             )}
           </tbody>
+          {temTotal && (
+            <tfoot>
+              <tr>
+                {acoes.length > 0 && <td className="grade-acoes">Total</td>}
+                {colunas.map((c, i) => (
+                  <td key={c.campo} className={numerico(c) ? 'grade-numero' : undefined}>
+                    {c.total ? formatar(c, somar(c, dados!.items)) : i === 0 && !acoes.length ? 'Total' : ''}
+                  </td>
+                ))}
+              </tr>
+            </tfoot>
+          )}
         </table>
       </div>
 
@@ -496,6 +510,12 @@ function lerCondicoes(json: string | null): Condicao[] {
   } catch {
     return []
   }
+}
+
+/** Soma da coluna nas linhas da página, em inteiros (centavos etc.) para não acumular erro de arredondamento. */
+function somar(coluna: Coluna, linhas: Linha[]): number {
+  const escala = 10 ** (coluna.casas ?? 0)
+  return linhas.reduce((soma, linha) => soma + Math.round(Number(linha[coluna.campo] ?? 0) * escala), 0) / escala
 }
 
 const numerico = (c: Coluna) => c.tipo === 'inteiro' || c.tipo === 'decimal'

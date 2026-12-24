@@ -27,7 +27,7 @@ use RuntimeException;
  * Query string: pagina, porPagina (até 2000), busca, ordem ('nome' ou '-nome'),
  * filtros (JSON: [{"campo":"nome","op":"contem","valor":"ana"}], combinados com E)
  * e definicao=1 (primeira carga da tela: devolve também a definição da grade e as opções).
- * A tabela precisa ter a coluna id (sai sempre, e desempata a ordenação).
+ * A tabela precisa ter a coluna id, declarada como primeira coluna da grade (desempata a ordenação).
  */
 class Listagem
 {
@@ -73,7 +73,7 @@ class Listagem
         // Campos que os botões usam ({nome}, 'se') saem do banco mesmo se a grade do cliente não tiver a coluna.
         [$acoes, $campos] = self::botoes($acoes, 'acoes', porLinha: true);
         [$topo] = self::botoes($topo, 'topo', porLinha: false);
-        $query->select(...array_unique(['id', ...array_keys($colunas), ...$campos]));
+        $query->select(...array_unique([...array_keys($colunas), ...$campos]));
 
         $pagina = self::inteiro($request, 'pagina', 1, PHP_INT_MAX, 1);
         $porPagina = self::inteiro($request, 'porPagina', 1, QueryBuilder::MAX_POR_PAGINA, self::POR_PAGINA);
@@ -100,7 +100,10 @@ class Listagem
         if (!($colunas[$campo]['ordenar'] ?? false)) {
             self::erro('ordem', 'Ordenação inválida.');
         }
-        $query->orderBy($campo, str_starts_with($ordem, '-') ? 'DESC' : 'ASC', nullsLast: true)->orderBy('id');
+        $query->orderBy($campo, str_starts_with($ordem, '-') ? 'DESC' : 'ASC', nullsLast: true);
+        if ($campo !== 'id') {
+            $query->orderBy('id'); // desempate: a paginação não repete nem pula linhas
+        }
 
         $resultado = $query->paginate($pagina, $porPagina);
 
@@ -232,7 +235,7 @@ class Listagem
         $erro = fn (string $onde, string $msg) => new RuntimeException("Grade inválida em $arquivo, $onde: $msg");
 
         if (!is_array($definicao) || array_diff(array_keys($definicao), ['ordem', 'colunas'])) {
-            throw $erro('raiz', "o arquivo precisa retornar ['ordem' => ..., 'colunas' => [...]].");
+            throw $erro('raiz', "o arquivo precisa retornar ['colunas' => [...]], com 'ordem' opcional.");
         }
         if (!is_array($definicao['colunas'] ?? null) || !array_is_list($definicao['colunas']) || !$definicao['colunas']) {
             throw $erro('colunas', 'precisa ser uma lista com pelo menos uma coluna.');
@@ -245,7 +248,7 @@ class Listagem
                 throw $erro($onde, 'cada coluna precisa ser um array.');
             }
 
-            $desconhecidas = array_diff(array_keys($c), ['campo', 'titulo', 'tipo', 'filtro', 'ordenar', 'busca', 'casas', 'rotulos']);
+            $desconhecidas = array_diff(array_keys($c), ['campo', 'titulo', 'tipo', 'filtro', 'ordenar', 'busca', 'casas', 'rotulos', 'total']);
             if ($desconhecidas) {
                 throw $erro($onde, 'chave desconhecida: ' . implode(', ', $desconhecidas) . '.');
             }
@@ -272,6 +275,10 @@ class Listagem
             if (isset($c['casas']) && ($c['tipo'] !== 'decimal' || !is_int($c['casas']) || $c['casas'] < 0 || $c['casas'] > 6)) {
                 throw $erro($onde, "'casas' só vale para o tipo decimal, de 0 a 6.");
             }
+            // Soma das linhas da página (na tela, respeitando a pesquisa e os filtros), no rodapé da grade.
+            if (isset($c['total']) && (!in_array($c['tipo'], ['inteiro', 'decimal'], true) || $c['campo'] === 'id' || !is_bool($c['total']))) {
+                throw $erro($onde, "'total' (true/false) só vale para o tipo inteiro ou decimal, e não para o id.");
+            }
             $rotulosOk = is_array($c['rotulos'] ?? null) && array_is_list($c['rotulos']) && count($c['rotulos']) === 2
                 && is_string($c['rotulos'][0]) && is_string($c['rotulos'][1]);
             if (isset($c['rotulos']) && ($c['tipo'] !== 'booleano' || !$rotulosOk)) {
@@ -288,20 +295,22 @@ class Listagem
             $colunas[$c['campo']] = $c;
         }
 
-        // Toda grade começa pelo id da tabela. Sem a coluna no arquivo, entra uma padrão; com ela
-        // (ex.: para mudar o título para 'Código'), precisa ser a primeira.
-        if (!isset($colunas['id'])) {
-            $colunas = ['id' => ['campo' => 'id', 'titulo' => 'ID', 'tipo' => 'inteiro'] + self::PADRAO_COLUNA] + $colunas;
-        } elseif (array_key_first($colunas) !== 'id') {
-            throw $erro('colunas', "a coluna 'id' precisa ser a primeira.");
+        // Toda grade começa pelo id da tabela, declarado no arquivo (o título e as marcas ficam a critério da grade).
+        if (array_key_first($colunas) !== 'id') {
+            throw $erro('colunas', "a primeira coluna precisa ser o id, ex.: ['campo' => 'id', 'titulo' => 'ID', 'tipo' => 'inteiro'].");
         }
 
-        $ordem = $definicao['ordem'] ?? null;
-        if (!is_string($ordem) || !($colunas[ltrim($ordem, '-')]['ordenar'] ?? false)) {
-            throw $erro('ordem', "'ordem' precisa ser uma coluna ordenável, ex.: 'nome' ou '-nome'.");
+        // Ordem ao abrir a grade: ['campo' => 'nome', 'sentido' => 'asc'|'desc'] ou, sem ela, o id decrescente.
+        // Para o frontend (e a query string) vira 'nome' ou '-nome'.
+        $ordem = $definicao['ordem'] ?? ['campo' => 'id', 'sentido' => 'desc'];
+        $ordemOk = is_array($ordem) && !array_diff(array_keys($ordem), ['campo', 'sentido'])
+            && ($colunas[$ordem['campo'] ?? '']['ordenar'] ?? false)
+            && in_array($ordem['sentido'] ?? '', ['asc', 'desc'], true);
+        if (!$ordemOk) {
+            throw $erro('ordem', "use ['campo' => 'nome', 'sentido' => 'asc'] ou 'desc'; a coluna precisa estar em 'colunas' com ordenar true (sem 'ordem', vale o id decrescente).");
         }
 
-        return ['ordem' => $ordem, 'colunas' => array_values($colunas)];
+        return ['ordem' => ($ordem['sentido'] === 'desc' ? '-' : '') . $ordem['campo'], 'colunas' => array_values($colunas)];
     }
 
     /** Lê e valida o JSON de condições. Cada uma sai como ['campo', 'op', 'valor', 'valor2']. */

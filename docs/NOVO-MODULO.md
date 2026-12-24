@@ -124,8 +124,9 @@ E as colunas, em `config/grades/produtos.php`:
 
 ```php
 return [
-    'ordem' => 'nome',
+    'ordem' => ['campo' => 'nome', 'sentido' => 'asc'], // opcional; sem ela, id decrescente (mais novos primeiro)
     'colunas' => [
+        ['campo' => 'id', 'titulo' => 'ID', 'tipo' => 'inteiro'],
         ['campo' => 'nome', 'titulo' => 'Nome', 'tipo' => 'texto', 'busca' => true],
         ['campo' => 'preco', 'titulo' => 'Preço', 'tipo' => 'decimal', 'casas' => 2],
         ['campo' => 'ativo', 'titulo' => 'Ativo', 'tipo' => 'booleano'],
@@ -153,7 +154,7 @@ Depois, registre a tela:
 4. Rotas da API `GET /api/produtos/{id}`, `POST /api/produtos` e `PUT /api/produtos/{id}`.
 5. Ações sobre o registro (desativar, enviar e-mail...) vão no rodapé do formulário (`acoes` do `<Formulario>`), não na grade ([FRONTEND.md](FRONTEND.md#ações-do-registro)).
 
-A grade sempre começa pelo `id` (entra sozinho, ver [API.md](API.md#arquivo-da-grade-configgradesnomephp)).
+A grade sempre começa pela coluna `id`, declarada no arquivo (ver [API.md](API.md#arquivo-da-grade-configgradesnomephp)).
 
 ## 7. Checklist
 

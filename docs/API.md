@@ -101,10 +101,13 @@ Toda tela de listagem segue o mesmo padrão, em três partes. Não crie paginaç
 
 ### Arquivo da grade: `config/grades/<nome>.php`
 
+- **Ordem ao abrir:** `'ordem' => ['campo' => 'criado_em', 'sentido' => 'desc']`. `sentido` é `asc` (crescente: 1, 2, 3 / A a Z / datas antigas primeiro) ou `desc` (decrescente). A coluna precisa estar em `colunas` com `ordenar`. Sem `'ordem'`, a grade abre pelo `id` decrescente, com os registros mais novos primeiro. O usuário ainda pode mudar a ordem clicando no título da coluna (na URL, `?ordem=nome` ou `?ordem=-nome`).
+
 ```php
 return [
-    'ordem' => 'nome',   // ordem padrão; '-nome' = decrescente
+    'ordem' => ['campo' => 'nome', 'sentido' => 'asc'],   // opcional; sem ela: id decrescente (mais novos primeiro)
     'colunas' => [
+        ['campo' => 'id',        'titulo' => 'ID',        'tipo' => 'inteiro'],   // obrigatória, sempre a primeira
         ['campo' => 'nome',      'titulo' => 'Nome',      'tipo' => 'texto', 'busca' => true],
         ['campo' => 'perfil_id', 'titulo' => 'Perfil',    'tipo' => 'lista', 'ordenar' => false],
         ['campo' => 'ativo',     'titulo' => 'Situação',  'tipo' => 'booleano', 'rotulos' => ['Ativo', 'Inativo']],
@@ -123,13 +126,14 @@ return [
 | `busca` | não | `false` | coluna entra na pesquisa simples; só no tipo `texto` |
 | `casas` | não | 2 | casas decimais do tipo `decimal` (0 a 6) |
 | `rotulos` | não | `['Sim', 'Não']` | rótulos do tipo `booleano` |
+| `total` | não | — | `true` em coluna `inteiro` ou `decimal` (não no `id`): o rodapé da grade mostra a soma das linhas da página, já com a pesquisa e os filtros. Ex.: `['campo' => 'valor', 'titulo' => 'Valor', 'tipo' => 'decimal', 'total' => true]` |
 
-- **Lista branca:** o `SELECT` traz só o `id` e as colunas do arquivo. Uma coluna que não está ali, como `senha_hash`, nunca sai na resposta, e filtro e ordenação também só aceitam essas colunas.
+- **Lista branca:** o `SELECT` traz só as colunas do arquivo. Uma coluna que não está ali, como `senha_hash`, nunca sai na resposta, e filtro e ordenação também só aceitam essas colunas.
 - **Por cliente:** `config/clients/<dominio>/grades/<nome>.php`, se existir, substitui o arquivo padrão. Serve, por exemplo, para esconder colunas de um cliente.
 - **Validação:** erro no arquivo (tipo desconhecido, chave a mais, `busca` em coluna que não é texto...) vira 500, e o log aponta a posição, ex.: `Grade inválida em .../grades/usuarios.php, colunas[3]: tipo desconhecido 'numero'.`
-- **O `id` é sempre a primeira coluna.** A tabela precisa ter `id`: ele sai sempre, desempata a ordenação (a paginação fica estável) e aparece primeiro na grade.
-  - Sem `id` no arquivo, entra sozinho: `['campo' => 'id', 'titulo' => 'ID', 'tipo' => 'inteiro']`, com filtro e ordenação.
-  - Para mudar o título (ex.: `Código`), declare a coluna `id` no arquivo. Ela precisa ser a primeira, senão a grade dá erro 500.
+- **O `id` é obrigatório e é sempre a primeira coluna** do arquivo, ex.: `['campo' => 'id', 'titulo' => 'ID', 'tipo' => 'inteiro']`. A tabela precisa ter `id`: ele desempata a ordenação (a paginação fica estável) e é usado pelos botões (`{id}`).
+  - O resto da coluna é configurável como qualquer outra: título (ex.: `Código`), `filtro`, `ordenar`.
+  - Sem o `id` na primeira posição, a grade dá erro 500.
 
 ### Controller
 

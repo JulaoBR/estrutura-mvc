@@ -197,6 +197,7 @@ Toda listagem usa o `<Grade>` (`components/Grade.tsx`). A tela só informa a URL
   - uma linha sem valor é ignorada.
 - **Ordenação:** clique no título de uma coluna com `ordenar: true` (▲ crescente, ▼ decrescente). Vazios ficam sempre no fim.
 - **Paginação:** 20, 50, 100, 500, 1000 ou 2000 linhas por página.
+- **Totais:** com alguma coluna `total: true` ([API.md](API.md#arquivo-da-grade-configgradesnomephp)), o rodapé da tabela soma essas colunas **nas linhas da página**, que já respeitam a pesquisa e os filtros. A soma é feita na própria `<Grade>`, sem consulta extra, e formatada como a coluna. Sem linhas, o rodapé não aparece.
 - **Estado na URL:** `?pagina=2&porPagina=50&ordem=-nome&busca=ana&filtros=[...]`.
   - Recarregar a página, voltar no navegador e compartilhar o link mantêm a consulta.
   - Se o link tiver uma consulta que não vale mais (ex.: coluna removida da grade), a tela mostra o erro com o botão "Limpar a consulta".

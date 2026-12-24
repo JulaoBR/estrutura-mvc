@@ -925,6 +925,14 @@ th[aria-sort] .grade-ordenar {
   text-align: right;
 }
 
+/* Rodapé com a soma das colunas com 'total' (linhas da página) */
+.grade-tabela tfoot td {
+  font-weight: 600;
+  background: var(--cor-fundo);
+  border-top: 2px solid var(--cor-borda);
+  border-bottom: 0;
+}
+
 /* Botões por linha (acoes do controller): só ícones, na primeira coluna */
 .grade-tabela .grade-acoes {
   width: 1%;
