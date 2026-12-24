@@ -1,39 +1,69 @@
 import { useEffect, useState } from 'react'
 import { get, mensagemErro, post, put } from '../../api'
-import { Campo, Formulario, useDados } from '../../components/Formulario'
+import { Campo, Formulario, useDados, type AcaoFormulario } from '../../components/Formulario'
 import { useAuth } from '../auth/AuthContext'
 
 type Dados = { nome: string; login: string; email: string; perfil_id: string }
 type Perfil = { id: number; nome: string }
-type UsuarioApi = { nome: string; login: string; email: string | null; perfil_id: number | null }
+type UsuarioApi = { nome: string; login: string; email: string | null; perfil_id: number | null; ativo: number | boolean }
+/** Como está gravado no banco: decide os botões de Desativar/Ativar e Enviar link. */
+type Situacao = { ativo: boolean; email: string }
 
 const VAZIO: Dados = { nome: '', login: '', email: '', perfil_id: '' }
 
 /**
  * Criar (id null) ou editar usuário. Registrado em src/cadastros.ts; abre como tela ou modal
- * conforme o botão no UsuarioController. Ativar, desativar e enviar o link ficam nos botões da lista.
+ * conforme o botão no UsuarioController. Na edição, o rodapé tem Enviar link e Desativar/Ativar.
  */
 export default function FormUsuario({ id }: { id: string | null }) {
   const { usuario: logado } = useAuth()
   const { dados, carregar, alterar } = useDados<Dados>(id ? null : VAZIO)
   const [perfis, setPerfis] = useState<Perfil[]>([])
   const [erro, setErro] = useState('')
+  const [situacao, setSituacao] = useState<Situacao | null>(null)
   const proprio = id === String(logado?.id)
 
   useEffect(() => {
     get<Perfil[]>('/usuarios/perfis').then(setPerfis).catch((e) => setErro(mensagemErro(e)))
     if (id) {
       get<UsuarioApi>(`/usuarios/${encodeURIComponent(id)}`)
-        .then((u) => carregar({ nome: u.nome, login: u.login, email: u.email ?? '', perfil_id: String(u.perfil_id ?? '') }))
+        .then((u) => {
+          carregar({ nome: u.nome, login: u.login, email: u.email ?? '', perfil_id: String(u.perfil_id ?? '') })
+          setSituacao({ ativo: Boolean(Number(u.ativo)), email: u.email ?? '' })
+        })
         .catch((e) => setErro(mensagemErro(e)))
     }
   }, [id])
+
+  const url = `/usuarios/${encodeURIComponent(id ?? '')}`
+  const acoes: AcaoFormulario[] = []
+  if (situacao?.ativo && situacao.email) {
+    acoes.push({
+      rotulo: 'Enviar link de senha',
+      confirmar: `Enviar para ${situacao.email} o link para definir a senha?`,
+      executar: () => post(`${url}/enviar-link`),
+    })
+  }
+  if (situacao && !proprio) {
+    // Depois de ativar/desativar, o botão troca sem recarregar o formulário (e sem perder o que foi digitado).
+    const ativo = situacao.ativo
+    acoes.push({
+      rotulo: ativo ? 'Desativar' : 'Ativar',
+      confirmar: ativo ? `Desativar ${dados?.nome}? O acesso é bloqueado na hora.` : `Ativar ${dados?.nome}?`,
+      executar: async () => {
+        const resultado = await put(`${url}/${ativo ? 'desativar' : 'ativar'}`)
+        setSituacao({ ...situacao, ativo: !ativo })
+        return resultado
+      },
+    })
+  }
 
   return (
     <Formulario
       carregando={!dados}
       erro={erro}
-      salvar={() => (id ? put(`/usuarios/${encodeURIComponent(id)}`, dados) : post('/usuarios', dados))}
+      salvar={() => (id ? put(url, dados) : post('/usuarios', dados))}
+      acoes={acoes}
     >
       {dados && (
         <>

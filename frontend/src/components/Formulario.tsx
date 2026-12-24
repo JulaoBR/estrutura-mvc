@@ -12,6 +12,7 @@ import Modal from './Modal'
  * - O backend decide como abrir, no botão: 'formulario' => '/usuarios/{id}', 'modo' => 'pagina' | 'modal'.
  * - AbrirFormulario é a casca (tela ou modal, Cancelar, "Descartar as alterações?");
  *   Formulario, Campo e useDados são as peças que o formulário usa.
+ * - Ações do registro (desativar, enviar link...) ficam no formulário (acoes do <Formulario>), não na grade.
  */
 
 /** Um formulário registrado: abre em rota + '/novo' (id null) e rota + '/:id'. */
@@ -25,8 +26,16 @@ type Contexto = {
   erros: Record<string, string>
   setErros: (erros: Record<string, string>) => void
   setAlterado: (alterado: boolean) => void
+  setMudouNoBanco: () => void
   cancelar: () => void
   concluir: () => void
+}
+
+/** Botão do rodapé, à esquerda, para uma ação do registro (ex.: Desativar). Chama a API e mostra a mensagem. */
+export type AcaoFormulario = {
+  rotulo: string
+  confirmar?: string // pergunta antes, ex.: 'Desativar Ana? O acesso é bloqueado na hora.'
+  executar: () => Promise<Resultado<unknown>>
 }
 
 const FormularioContext = createContext<Contexto | null>(null)
@@ -37,7 +46,10 @@ function useContexto(): Contexto {
   return ctx
 }
 
-/** Casca: tela (título + card na área de conteúdo) ou modal. Cancelar com alterações pergunta antes. */
+/**
+ * Casca: tela (título + card na área de conteúdo) ou modal. Cancelar com alterações pergunta antes.
+ * aoConcluir(recarregar): true se algo mudou no banco (salvou ou executou uma ação), para a grade buscar de novo.
+ */
 export function AbrirFormulario({
   modo,
   cadastro,
@@ -47,17 +59,20 @@ export function AbrirFormulario({
   modo: 'pagina' | 'modal'
   cadastro: Cadastro
   id: string | null
-  aoConcluir: (salvou: boolean) => void
+  aoConcluir: (recarregar: boolean) => void
 }) {
   const [erros, setErros] = useState<Record<string, string>>({})
   const [alterado, setAlterado] = useState(false)
+  const [mudouNoBanco, setMudou] = useState(false)
   const [perguntando, setPerguntando] = useState(false)
   const Form = cadastro.formulario
   const titulo = cadastro.titulos[id === null ? 0 : 1]
-  const cancelar = () => (alterado ? setPerguntando(true) : aoConcluir(false))
+  const cancelar = () => (alterado ? setPerguntando(true) : aoConcluir(mudouNoBanco))
 
   const conteudo = (
-    <FormularioContext.Provider value={{ erros, setErros, setAlterado, cancelar, concluir: () => aoConcluir(true) }}>
+    <FormularioContext.Provider
+      value={{ erros, setErros, setAlterado, setMudouNoBanco: () => setMudou(true), cancelar, concluir: () => aoConcluir(true) }}
+    >
       <Form id={id} />
     </FormularioContext.Provider>
   )
@@ -78,7 +93,7 @@ export function AbrirFormulario({
         <Confirmar
           mensagem="Descartar as alterações?"
           rotulo="Descartar"
-          onConfirmar={() => aoConcluir(false)}
+          onConfirmar={() => aoConcluir(mudouNoBanco)}
           onCancelar={() => setPerguntando(false)}
         />
       )}
@@ -136,21 +151,36 @@ export function useDados<T extends Record<string, unknown>>(inicial: T | null) {
 /**
  * O <form> com Cancelar e Salvar. salvar() chama a API (post/put); no sucesso mostra a mensagem
  * do backend e conclui; no erro, a mensagem fica aqui e os erros por campo vão para cada <Campo>.
+ * acoes: botões do registro no rodapé, à esquerda (só na edição; o formulário decide quais mostrar).
  */
 export function Formulario({
   carregando,
   erro: erroCarga = '',
   salvar,
+  acoes = [],
   children,
 }: {
   carregando: boolean
   erro?: string
   salvar: () => Promise<Resultado<unknown>>
+  acoes?: AcaoFormulario[]
   children: ReactNode
 }) {
-  const { setErros, cancelar, concluir } = useContexto()
+  const { setErros, setMudouNoBanco, cancelar, concluir } = useContexto()
   const [erro, setErro] = useState('')
   const [salvando, setSalvando] = useState(false)
+  const [confirmando, setConfirmando] = useState<AcaoFormulario | null>(null)
+
+  async function executar(acao: AcaoFormulario) {
+    try {
+      const { mensagem } = await acao.executar()
+      avisar(mensagem)
+      setMudouNoBanco()
+    } catch (err) {
+      avisar(mensagemErro(err), 'erro')
+    }
+    setConfirmando(null)
+  }
 
   async function enviar(e: FormEvent) {
     e.preventDefault()
@@ -191,6 +221,15 @@ export function Formulario({
       {children}
       {alerta}
       <div className="rodape-acoes">
+        {acoes.length > 0 && (
+          <div className="rodape-acoes-registro">
+            {acoes.map((a) => (
+              <button key={a.rotulo} type="button" className="btn-secundario" onClick={() => (a.confirmar ? setConfirmando(a) : executar(a))}>
+                {a.rotulo}
+              </button>
+            ))}
+          </div>
+        )}
         <button type="button" className="btn-secundario" onClick={cancelar}>
           Cancelar
         </button>
@@ -198,6 +237,14 @@ export function Formulario({
           {salvando ? 'Salvando…' : 'Salvar'}
         </button>
       </div>
+      {confirmando && (
+        <Confirmar
+          mensagem={confirmando.confirmar!}
+          rotulo={confirmando.rotulo}
+          onConfirmar={() => executar(confirmando)}
+          onCancelar={() => setConfirmando(null)}
+        />
+      )}
     </form>
   )
 }

@@ -156,6 +156,14 @@ select {
   padding: 8px 20px;
 }
 
+/* Ações do registro (Desativar, Enviar link...), à esquerda do Cancelar/Salvar */
+.rodape-acoes-registro {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-right: auto;
+}
+
 /* ===== Modal e Confirmar: components/Modal.tsx e Confirmar.tsx ===== */
 .modal {
   width: min(480px, calc(100vw - 32px));
@@ -917,18 +925,66 @@ th[aria-sort] .grade-ordenar {
   text-align: right;
 }
 
-/* Botões por linha (acoes do controller), na última coluna */
+/* Botões por linha (acoes do controller): só ícones, na primeira coluna */
 .grade-tabela .grade-acoes {
-  text-align: right;
+  width: 1%;
+  white-space: nowrap;
 }
 
-td.grade-acoes .btn-secundario {
-  padding: 3px 10px;
-  font-size: 0.85rem;
+.grade-tabela td.grade-acoes {
+  padding-top: 4px;
+  padding-bottom: 4px;
 }
 
-td.grade-acoes .btn-secundario + .btn-secundario {
-  margin-left: 6px;
+.grade-acao {
+  display: inline-grid;
+  width: 30px;
+  height: 30px;
+  color: var(--cor-texto-suave);
+}
+
+.grade-acao:hover {
+  color: var(--cor-primaria);
+  background: var(--cor-borda);
+}
+
+/* Dropdown de um grupo de botões (MenuBotoes em Grade.tsx); posição fixa calculada no clique */
+.menu-botoes {
+  position: fixed;
+  z-index: 50;
+  min-width: 180px;
+  padding: 4px;
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+  box-shadow: 0 8px 24px rgb(16 24 40 / 0.14);
+}
+
+.menu-botoes button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--cor-texto);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.menu-botoes button:hover,
+.menu-botoes button:focus-visible {
+  background: var(--cor-fundo);
+  color: var(--cor-primaria);
+  outline: none;
+}
+
+.menu-botoes .icone {
+  color: var(--cor-texto-suave);
 }
 
 .grade-vazio {

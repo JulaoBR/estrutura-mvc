@@ -147,9 +147,13 @@ Depois, registre a tela:
 3. Botões no `index()` do controller ([API.md](API.md#botões-acoes-e-topo)):
    ```php
    topo: [['acao' => 'novo', 'rotulo' => 'Novo produto', 'formulario' => '/produtos/novo']],
-   acoes: [['acao' => 'editar', 'rotulo' => 'Editar', 'formulario' => '/produtos/{id}']],  // 'modo' => 'modal' para abrir por cima
+   acoes: [['acao' => 'editar', 'rotulo' => 'Editar', 'icone' => 'editar', 'formulario' => '/produtos/{id}']],  // 'modo' => 'modal' para abrir por cima
    ```
+   Para agrupar botões num dropdown, use um item com `itens`: `['acao' => 'mais', 'rotulo' => 'Mais ações', 'icone' => 'mais', 'itens' => [...]]`.
 4. Rotas da API `GET /api/produtos/{id}`, `POST /api/produtos` e `PUT /api/produtos/{id}`.
+5. Ações sobre o registro (desativar, enviar e-mail...) vão no rodapé do formulário (`acoes` do `<Formulario>`), não na grade ([FRONTEND.md](FRONTEND.md#ações-do-registro)).
+
+A grade sempre começa pelo `id` (entra sozinho, ver [API.md](API.md#arquivo-da-grade-configgradesnomephp)).
 
 ## 7. Checklist
 

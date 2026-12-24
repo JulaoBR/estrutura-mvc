@@ -23,14 +23,9 @@ class UsuarioController
             topo: [
                 ['acao' => 'novo', 'rotulo' => 'Novo usuário', 'formulario' => '/usuarios/novo'],
             ],
+            // Enviar link, desativar e ativar ficam dentro do formulário de edição (FormUsuario.tsx).
             acoes: [
-                ['acao' => 'editar', 'rotulo' => 'Editar', 'formulario' => '/usuarios/{id}'],
-                ['acao' => 'enviar-link', 'rotulo' => 'Enviar link', 'api' => 'POST /usuarios/{id}/enviar-link',
-                 'confirmar' => 'Enviar para {nome} o link para definir a senha?', 'se' => ['ativo' => 1]],
-                ['acao' => 'desativar', 'rotulo' => 'Desativar', 'api' => 'PUT /usuarios/{id}/desativar',
-                 'confirmar' => 'Desativar {nome}? O acesso é bloqueado na hora.', 'se' => ['ativo' => 1]],
-                ['acao' => 'ativar', 'rotulo' => 'Ativar', 'api' => 'PUT /usuarios/{id}/ativar',
-                 'confirmar' => 'Ativar {nome}?', 'se' => ['ativo' => 0]],
+                ['acao' => 'editar', 'rotulo' => 'Editar', 'icone' => 'editar', 'formulario' => '/usuarios/{id}'],
             ],
         ));
     }
@@ -51,7 +46,7 @@ class UsuarioController
 
         Response::ok($usuario, $enviado
             ? 'Usuário criado. O link para definir a senha foi enviado por e-mail.'
-            : 'Usuário criado, mas o e-mail não foi enviado. Use "Enviar link" na lista.', 201);
+            : 'Usuário criado, mas o e-mail não foi enviado. Use "Enviar link de senha" na edição do usuário.', 201);
     }
 
     public function update(Request $request): void

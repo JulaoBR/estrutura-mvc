@@ -1,5 +1,5 @@
-// Ícones do 1º nível do menu, usados pelo nome em config/menu.php.
-// Para um ícone novo: acrescente aqui (SVG 24x24, só traço) e liste o nome no comentário de config/menu.php.
+// Ícones usados pelo nome: 1º nível do menu (config/menu.php) e botões da grade ('icone' nas acoes e nos itens de dropdown).
+// Para um ícone novo: acrescente aqui (SVG 24x24, só traço) e, se for de menu, liste o nome no comentário de config/menu.php.
 const ICONES: Record<string, JSX.Element> = {
   casa: <path d="M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10" />,
   pasta: <path d="M3 6a1 1 0 011-1h5l2 2h9a1 1 0 011 1v10a1 1 0 01-1 1H4a1 1 0 01-1-1z" />,
@@ -44,6 +44,8 @@ const ICONES: Record<string, JSX.Element> = {
       <circle cx="17" cy="19.5" r="1.5" />
     </>
   ),
+  editar: <path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />,
+  mais: <path d="M12 5h.01M12 12h.01M12 19h.01" strokeWidth="3" />, // ⋮ (gatilho de dropdown)
   ajuda: (
     <>
       <circle cx="12" cy="12" r="9" />

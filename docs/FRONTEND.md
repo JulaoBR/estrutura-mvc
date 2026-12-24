@@ -18,7 +18,7 @@ frontend/
     ├── components/         usados por mais de um módulo
     │   ├── Layout.tsx      topo (menu do usuário) + menu lateral + conteúdo
     │   ├── MenuLateral.tsx desenha o menu vindo de GET /api/menu (até 3 níveis)
-    │   ├── icones.tsx      ícones do 1º nível do menu, por nome
+    │   ├── icones.tsx      ícones por nome: 1º nível do menu e botões da grade
     │   ├── useSuspenso.ts  abrir/fechar dos menus suspensos do topo
     │   ├── Grade.tsx       listagem padrão: busca, filtros, ordenação, paginação
     │   ├── FiltroAvancado.tsx  montador de condições da Grade
@@ -180,6 +180,7 @@ Toda listagem usa o `<Grade>` (`components/Grade.tsx`). A tela só informa a URL
 
   | Tipo | Exibição |
   |---|---|
+  | `inteiro` | `1234`, sem separador de milhar (é o caso do `id`), alinhado à direita |
   | `decimal` | `1.234,50`, com as `casas` da coluna, alinhado à direita |
   | `data` | `DD/MM/AAAA` |
   | `datetime` | `DD/MM/AAAA HH:MM` |
@@ -206,10 +207,13 @@ Toda listagem usa o `<Grade>` (`components/Grade.tsx`). A tela só informa a URL
 
 Os botões vêm do controller (`acoes` e `topo`, ver [API.md](API.md#botões-acoes-e-topo)). A tela não escreve nada além de `<Grade url="/usuarios" />`.
 
+- **Primeira coluna:** os botões por linha aparecem como ícones, na coluna mais à esquerda. Logo depois vem o `id`, que toda grade tem ([API.md](API.md#arquivo-da-grade-configgradesnomephp)). O `rotulo` vira a dica ao passar o mouse. O cabeçalho da coluna mostra o `rotulo` quando há um só botão (ex.: "Editar") e "Ações" quando há mais.
+- **Dropdown:** um item com `itens` vira um gatilho (o ícone na linha; o rótulo com ▾ no topo) que abre a lista dos botões (`MenuBotoes`, em `Grade.tsx`). A lista não é cortada pela rolagem da tabela, e fecha ao escolher, ao clicar fora, com Esc ou ao rolar a tela. As setas ↑/↓ andam entre os itens. Cada item funciona como um botão solto (`api` ou `formulario`).
 - **Com `api`:** a `<Grade>` abre o `Confirmar` (se houver `confirmar`), chama a rota, mostra a mensagem com `avisar()` e recarrega a página atual. Um erro aparece como aviso vermelho.
 - **Com `formulario`:** abre a tela de cadastro ([abaixo](#telas-de-cadastro)), como tela (`modo: 'pagina'`) ou modal (`modo: 'modal'`).
 - `se` esconde o botão nas linhas que não têm o valor (ex.: "Ativar" só nas inativas).
-- Os botões do `topo` aparecem à direita, acima da grade.
+- Os botões do `topo` aparecem com texto, à direita, acima da grade.
+- Ações sobre o registro (desativar, enviar e-mail...) não vão na grade: ficam no formulário ([Ações do registro](#ações-do-registro)).
 
 ## Telas de cadastro
 
@@ -260,16 +264,43 @@ export default function FormUsuario({ id }: { id: string | null }) {
 - **`<Formulario>`:** desenha o `<form>` com **Cancelar** e **Salvar**. Enquanto `carregando`, mostra "Carregando…" (ou o `erro`) e um botão Voltar.
   - No sucesso de `salvar()`, mostra a mensagem do backend com `avisar()` e volta para a grade.
   - No erro, mostra a mensagem no `alerta-erro` e manda os erros do 422 para cada `<Campo>`.
+  - `acoes`: botões do registro no rodapé, à esquerda ([abaixo](#ações-do-registro)).
 - **`<Campo nome rotulo dica>`:** rótulo + campo. Embaixo, mostra o erro do backend para `nome` ou, sem erro, a `dica`.
 - **Alterações não salvas:** Cancelar, o X e o Esc perguntam "Descartar as alterações?". Clicar no menu ou no Voltar do navegador sai sem perguntar.
 - Na tela, o título (`titulos` do registro) fica no `<h1>`. No modal, fica no título da janela.
 - F5 ou link direto em `/usuarios/5` abrem o formulário. Sem ter passado pela grade, Cancelar leva a `/usuarios`.
 
+### Ações do registro
+
+Desativar, ativar, enviar e-mail e outras ações sobre um registro ficam **dentro do formulário de edição**, no rodapé, à esquerda de Cancelar/Salvar. Não ficam na grade.
+
+```tsx
+const acoes: AcaoFormulario[] = []
+if (situacao?.ativo && !proprio) {
+  acoes.push({
+    rotulo: 'Desativar',
+    confirmar: `Desativar ${dados?.nome}? O acesso é bloqueado na hora.`,   // opcional
+    executar: async () => {
+      const resultado = await put(`/usuarios/${id}/desativar`)
+      setSituacao({ ...situacao, ativo: false })   // o botão troca para "Ativar" sem recarregar o formulário
+      return resultado
+    },
+  })
+}
+
+<Formulario ... acoes={acoes}>
+```
+
+- O formulário decide quais botões mostrar, com o estado gravado no banco (ex.: `ativo`, o e-mail salvo), e não com o que está sendo digitado.
+- `executar()` chama a API. O `<Formulario>` pergunta antes (se houver `confirmar`), mostra a mensagem com `avisar()` e, num erro, um aviso vermelho.
+- A ação vale na hora e fica gravada mesmo que o usuário saia por Cancelar. Por isso, ao sair, a grade é recarregada (no modal também).
+- Modelo: `modules/usuarios/FormUsuario.tsx` (Enviar link de senha, Desativar e Ativar).
+
 ### 3. Botões no controller
 
 ```php
 topo: [['acao' => 'novo', 'rotulo' => 'Novo usuário', 'formulario' => '/usuarios/novo']],
-acoes: [['acao' => 'editar', 'rotulo' => 'Editar', 'formulario' => '/usuarios/{id}']],   // + 'modo' => 'modal'
+acoes: [['acao' => 'editar', 'rotulo' => 'Editar', 'icone' => 'editar', 'formulario' => '/usuarios/{id}']],   // + 'modo' => 'modal'
 ```
 
 ## Modal, Confirmar e Aviso
@@ -299,5 +330,5 @@ avisar(mensagemErro(e), 'erro')        // vermelho
 
 - CSS próprio em `styles.css`, sem biblioteca de UI.
 - Cores, raio, sombra e medidas ficam nas variáveis do `:root`. Para mudar a identidade visual, mude as variáveis.
-- Classes reutilizáveis: `card`, `campo` (com `campo-erro` e `campo-dica` embaixo), `btn-primario`, `btn-icone`, `link-botao`, `avatar`, `alerta-erro`, `alerta-sucesso`, `link`, `campo-check`, `texto-suave`, `grade-cards`, `btn-secundario`, `rodape-acoes` (Cancelar + ação principal, à direita).
+- Classes reutilizáveis: `card`, `campo` (com `campo-erro` e `campo-dica` embaixo), `btn-primario`, `btn-icone`, `link-botao`, `avatar`, `alerta-erro`, `alerta-sucesso`, `link`, `campo-check`, `texto-suave`, `grade-cards`, `btn-secundario`, `rodape-acoes` (Cancelar + ação principal, à direita; `rodape-acoes-registro` à esquerda), `menu-botoes` (lista do dropdown).
 - Crie uma classe nova só quando nenhuma existente servir.

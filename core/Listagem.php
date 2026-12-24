@@ -15,9 +15,13 @@ use RuntimeException;
  * Response::ok(Listagem::consultar('usuarios', Usuario::query(), $request,
  *     opcoes: ['perfil_id' => fn () => DB::select('SELECT id AS valor, nome AS rotulo FROM perfis ORDER BY nome')],
  *     topo: [['acao' => 'novo', 'rotulo' => 'Novo usuário', 'formulario' => '/usuarios/novo']],
- *     acoes: [['acao' => 'editar', 'rotulo' => 'Editar', 'formulario' => '/usuarios/{id}'],
- *             ['acao' => 'desativar', 'rotulo' => 'Desativar', 'api' => 'PUT /usuarios/{id}/desativar',
- *              'confirmar' => 'Desativar {nome}?', 'se' => ['ativo' => 1]]],
+ *     acoes: [
+ *         ['acao' => 'editar', 'rotulo' => 'Editar', 'icone' => 'editar', 'formulario' => '/usuarios/{id}'],
+ *         // grupo (dropdown): o gatilho é o ícone (no topo, o rótulo com ▾); os itens são botões comuns
+ *         ['acao' => 'mais', 'rotulo' => 'Mais ações', 'icone' => 'mais', 'itens' => [
+ *             ['acao' => 'desativar', 'rotulo' => 'Desativar', 'api' => 'PUT /usuarios/{id}/desativar', 'se' => ['ativo' => 1]],
+ *         ]],
+ *     ],
  * ));
  *
  * Query string: pagina, porPagina (até 2000), busca, ordem ('nome' ou '-nome'),
@@ -34,6 +38,7 @@ class Listagem
     /** Operadores aceitos em cada tipo de coluna (os mesmos de FiltroAvancado.tsx). */
     private const OPERADORES = [
         'texto' => ['contem', 'nao_contem', 'igual', 'diferente', 'comeca'],
+        'inteiro' => ['igual', 'diferente', 'maior', 'menor', 'entre'],
         'decimal' => ['igual', 'diferente', 'maior', 'menor', 'entre'],
         'data' => ['igual', 'apartir', 'ate', 'entre'],
         'datetime' => ['igual', 'apartir', 'ate', 'entre'],
@@ -48,10 +53,11 @@ class Listagem
      * @param string $grade nome do arquivo em config/grades/ (sem .php)
      * @param array<string, callable> $opcoes campo => função que devolve [['valor' => .., 'rotulo' => ..]];
      *        obrigatória para cada coluna 'lista'; só roda quando a definição é pedida
-     * @param array $acoes botões por linha: acao, rotulo e api ('PUT /caminho/{id}', com confirmar opcional)
+     * @param array $acoes botões por linha (só o ícone, à esquerda): acao, rotulo, icone e api ('PUT /caminho/{id}', com confirmar opcional)
      *        ou formulario ('/usuarios/{id}', com modo 'pagina' ou 'modal'); se (['campo' => valor]) mostra
      *        o botão só nas linhas com esse valor. Ver docs/API.md#botões-acoes-e-topo
      * @param array $topo botões acima da grade (ex.: "Novo"), no mesmo formato, sem {campo} nem se
+     *        Em acoes e topo, um item com 'itens' (acao, rotulo, icone, itens) é um grupo: vira um dropdown.
      */
     public static function consultar(string $grade, QueryBuilder $query, Request $request, array $opcoes = [], array $acoes = [], array $topo = []): array
     {
@@ -120,18 +126,54 @@ class Listagem
     /**
      * Valida os botões (erro de programação vira exceção), preenche 'modo' => 'pagina' nos que abrem
      * formulário e devolve [botões, campos que eles leem da linha]. Os do topo não leem linha.
+     * $noGrupo: itens de um dropdown (mostram o rótulo, com ícone opcional; sem grupo dentro).
      */
-    private static function botoes(array $botoes, string $onde, bool $porLinha): array
+    private static function botoes(array $botoes, string $onde, bool $porLinha, bool $noGrupo = false): array
     {
         $campos = [];
         foreach ($botoes as $i => &$b) {
             $erro = fn (string $msg) => new RuntimeException("Listagem: {$onde}[$i]: $msg");
 
-            if (!is_array($b) || array_diff(array_keys($b), ['acao', 'rotulo', 'api', 'confirmar', 'formulario', 'modo', 'se'])) {
-                throw $erro('use só as chaves acao, rotulo, api, confirmar, formulario, modo e se.');
+            if (is_array($b) && array_key_exists('itens', $b)) {
+                if ($noGrupo) {
+                    throw $erro('grupo dentro de grupo não é permitido.');
+                }
+                if (array_diff(array_keys($b), ['acao', 'rotulo', 'icone', 'itens'])) {
+                    throw $erro('grupo usa só as chaves acao, rotulo, icone e itens.');
+                }
+                if (!is_string($b['acao'] ?? null) || !is_string($b['rotulo'] ?? null) || $b['rotulo'] === '') {
+                    throw $erro("'acao' e 'rotulo' são obrigatórios.");
+                }
+                if ($porLinha && !preg_match('/^[a-z_]+$/', (string) ($b['icone'] ?? ''))) {
+                    throw $erro("'icone' é obrigatório no grupo da linha, ex.: 'mais' (frontend/src/components/icones.tsx).");
+                }
+                if (!$porLinha && isset($b['icone'])) {
+                    throw $erro("grupo do topo mostra o rótulo, sem 'icone'.");
+                }
+                if (!is_array($b['itens']) || !$b['itens'] || !array_is_list($b['itens'])) {
+                    throw $erro("'itens' precisa ser uma lista de botões.");
+                }
+                [$b['itens'], $lidos] = self::botoes($b['itens'], "{$onde}[$i].itens", $porLinha, noGrupo: true);
+                $campos = [...$campos, ...$lidos];
+                continue;
+            }
+
+            if (!is_array($b) || array_diff(array_keys($b), ['acao', 'rotulo', 'icone', 'api', 'confirmar', 'formulario', 'modo', 'se'])) {
+                throw $erro('use só as chaves acao, rotulo, icone, api, confirmar, formulario, modo e se.');
             }
             if (!is_string($b['acao'] ?? null) || !is_string($b['rotulo'] ?? null) || $b['rotulo'] === '') {
                 throw $erro("'acao' e 'rotulo' são obrigatórios.");
+            }
+            // Na linha o botão é só o ícone (o rótulo vira a dica ao passar o mouse); no topo, só o texto.
+            // No dropdown, o rótulo com o ícone opcional.
+            if ($porLinha && !$noGrupo && !isset($b['icone'])) {
+                throw $erro("'icone' é obrigatório no botão da linha, ex.: 'editar' (frontend/src/components/icones.tsx).");
+            }
+            if (!$porLinha && !$noGrupo && isset($b['icone'])) {
+                throw $erro("botão do topo mostra o rótulo, sem 'icone'.");
+            }
+            if (isset($b['icone']) && !preg_match('/^[a-z_]+$/', (string) $b['icone'])) {
+                throw $erro("'icone' precisa ser o nome de um ícone de frontend/src/components/icones.tsx.");
             }
             if (isset($b['api']) === isset($b['formulario'])) {
                 throw $erro("informe 'api' (chamada à API) ou 'formulario' (tela de cadastro), um dos dois.");
@@ -246,6 +288,14 @@ class Listagem
             $colunas[$c['campo']] = $c;
         }
 
+        // Toda grade começa pelo id da tabela. Sem a coluna no arquivo, entra uma padrão; com ela
+        // (ex.: para mudar o título para 'Código'), precisa ser a primeira.
+        if (!isset($colunas['id'])) {
+            $colunas = ['id' => ['campo' => 'id', 'titulo' => 'ID', 'tipo' => 'inteiro'] + self::PADRAO_COLUNA] + $colunas;
+        } elseif (array_key_first($colunas) !== 'id') {
+            throw $erro('colunas', "a coluna 'id' precisa ser a primeira.");
+        }
+
         $ordem = $definicao['ordem'] ?? null;
         if (!is_string($ordem) || !($colunas[ltrim($ordem, '-')]['ordenar'] ?? false)) {
             throw $erro('ordem', "'ordem' precisa ser uma coluna ordenável, ex.: 'nome' ou '-nome'.");
@@ -314,8 +364,12 @@ class Listagem
                 };
                 return;
 
+            case 'inteiro':
             case 'decimal':
                 foreach ($op === 'entre' ? [$v, $v2] : [$v] as $numero) {
+                    if ($tipo === 'inteiro' && !preg_match('/^-?\d{1,18}$/', $numero)) {
+                        self::erro('filtros', "Número inteiro inválido: $numero.");
+                    }
                     if (!is_numeric($numero)) {
                         self::erro('filtros', "Número inválido: $numero. Use ponto como separador decimal.");
                     }

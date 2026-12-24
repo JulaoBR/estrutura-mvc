@@ -11,6 +11,13 @@ const OPERADORES_DATA: [string, string][] = [
   ['ate', 'até'],
   ['entre', 'entre'],
 ]
+const OPERADORES_NUMERO: [string, string][] = [
+  ['igual', 'é igual a'],
+  ['diferente', 'é diferente de'],
+  ['maior', 'maior que'],
+  ['menor', 'menor que'],
+  ['entre', 'entre'],
+]
 const OPERADORES: Record<TipoCampo, [op: string, rotulo: string][]> = {
   texto: [
     ['contem', 'contém'],
@@ -19,13 +26,8 @@ const OPERADORES: Record<TipoCampo, [op: string, rotulo: string][]> = {
     ['diferente', 'é diferente de'],
     ['comeca', 'começa com'],
   ],
-  decimal: [
-    ['igual', 'é igual a'],
-    ['diferente', 'é diferente de'],
-    ['maior', 'maior que'],
-    ['menor', 'menor que'],
-    ['entre', 'entre'],
-  ],
+  inteiro: OPERADORES_NUMERO,
+  decimal: OPERADORES_NUMERO,
   data: OPERADORES_DATA,
   datetime: OPERADORES_DATA,
   booleano: [['igual', 'é']],
@@ -133,12 +135,12 @@ function Valor({ coluna, valor, onChange }: { coluna: Coluna; valor: string; onC
       </select>
     )
   }
-  // Aqui sobram texto, decimal, data e datetime.
+  // Aqui sobram texto, inteiro, decimal, data e datetime.
   return (
     <input
       aria-label="Valor"
-      type={coluna.tipo === 'texto' ? 'text' : coluna.tipo === 'decimal' ? 'number' : 'date'}
-      step={coluna.tipo === 'decimal' ? 'any' : undefined}
+      type={coluna.tipo === 'texto' ? 'text' : coluna.tipo === 'inteiro' || coluna.tipo === 'decimal' ? 'number' : 'date'}
+      step={coluna.tipo === 'decimal' ? 'any' : coluna.tipo === 'inteiro' ? 1 : undefined}
       value={valor}
       onChange={(e) => onChange(e.target.value)}
       maxLength={100}

@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { del, get, mensagemErro, post, put, type Resultado } from '../api'
 import { acharCadastro } from '../cadastros'
 import { avisar } from './Aviso'
 import Confirmar from './Confirmar'
 import { AbrirFormulario, type Cadastro } from './Formulario'
+import Icone from './icones'
 import FiltroAvancado, { type Condicao } from './FiltroAvancado'
 
 /**
@@ -13,10 +14,11 @@ import FiltroAvancado, { type Condicao } from './FiltroAvancado'
  * junto com os dados; depois, cada mudança busca só os dados. O estado fica na URL da página.
  * Botões (topo e por linha) vêm do controller: com 'api', a Grade confirma, chama e recarrega;
  * com 'formulario', abre a tela de cadastro (src/cadastros.ts) como tela ou modal ('modo').
+ * Um item com 'itens' é um grupo: vira um dropdown (MenuBotoes).
  * Ver docs/FRONTEND.md#grade-listagens.
  */
 
-export type TipoCampo = 'texto' | 'decimal' | 'data' | 'datetime' | 'booleano' | 'lista'
+export type TipoCampo = 'texto' | 'inteiro' | 'decimal' | 'data' | 'datetime' | 'booleano' | 'lista'
 export type Opcao = { valor: string; rotulo: string }
 
 /** Uma coluna, como o backend devolve (já com os valores padrão preenchidos). */
@@ -35,7 +37,9 @@ export type Coluna = {
 /** Botão, como o controller define em Listagem::consultar(..., acoes: [...], topo: [...]). */
 type Acao = {
   acao: string
-  rotulo: string
+  rotulo: string // no botão da linha, é a dica ao passar o mouse
+  icone?: string // botão da linha: só o ícone (components/icones.tsx); no dropdown, ao lado do rótulo
+  itens?: Acao[] // grupo (dropdown): os botões dele; o grupo não tem api nem formulario
   api?: string // 'PUT /usuarios/{id}/desativar'
   confirmar?: string // 'Desativar {nome}?'
   formulario?: string // '/usuarios/{id}'
@@ -218,11 +222,15 @@ export default function Grade({ url }: { url: string }) {
         )}
         {topo.length > 0 && (
           <div className="grade-topo-botoes">
-            {topo.map((a) => (
-              <button key={a.acao} type="button" className="btn-primario" onClick={() => clicar(a, null)}>
-                {a.rotulo}
-              </button>
-            ))}
+            {topo.map((a) =>
+              a.itens ? (
+                <MenuBotoes key={a.acao} grupo={a} itens={a.itens} rotulo={a.rotulo} onEscolher={(item) => clicar(item, null)} />
+              ) : (
+                <button key={a.acao} type="button" className="btn-primario" onClick={() => clicar(a, null)}>
+                  {a.rotulo}
+                </button>
+              ),
+            )}
           </div>
         )}
       </div>
@@ -246,10 +254,13 @@ export default function Grade({ url }: { url: string }) {
         <table className={`grade-tabela${carregando ? ' carregando' : ''}`} aria-busy={carregando}>
           <thead>
             <tr>
+              {acoes.length > 0 && (
+                <th className="grade-acoes">{acoes.length === 1 ? acoes[0].rotulo : 'Ações'}</th>
+              )}
               {colunas.map((c) => {
                 const sentido = ordem === c.campo ? 'ascending' : ordem === `-${c.campo}` ? 'descending' : undefined
                 return (
-                  <th key={c.campo} aria-sort={sentido} className={c.tipo === 'decimal' ? 'grade-numero' : undefined}>
+                  <th key={c.campo} aria-sort={sentido} className={numerico(c) ? 'grade-numero' : undefined}>
                     {c.ordenar ? (
                       <button
                         type="button"
@@ -265,28 +276,42 @@ export default function Grade({ url }: { url: string }) {
                   </th>
                 )
               })}
-              {acoes.length > 0 && <th className="grade-acoes">Ações</th>}
             </tr>
           </thead>
           <tbody>
             {dados?.items.map((linha) => (
               <tr key={linha.id}>
+                {acoes.length > 0 && (
+                  <td className="grade-acoes">
+                    {visiveis(acoes, linha).map((a) =>
+                      a.itens ? (
+                        <MenuBotoes
+                          key={a.acao}
+                          grupo={a}
+                          itens={a.itens}
+                          rotulo={`${a.rotulo}: ${linha.id}`}
+                          onEscolher={(item) => clicar(item, linha)}
+                        />
+                      ) : (
+                        <button
+                          key={a.acao}
+                          type="button"
+                          className="btn-icone grade-acao"
+                          title={a.rotulo}
+                          aria-label={`${a.rotulo}: ${linha.id}`}
+                          onClick={() => clicar(a, linha)}
+                        >
+                          <Icone nome={a.icone!} />
+                        </button>
+                      ),
+                    )}
+                  </td>
+                )}
                 {colunas.map((c) => (
-                  <td key={c.campo} className={c.tipo === 'decimal' ? 'grade-numero' : undefined}>
+                  <td key={c.campo} className={numerico(c) ? 'grade-numero' : undefined}>
                     {formatar(c, linha[c.campo])}
                   </td>
                 ))}
-                {acoes.length > 0 && (
-                  <td className="grade-acoes">
-                    {acoes
-                      .filter((a) => Object.entries(a.se ?? {}).every(([campo, valor]) => texto01(linha[campo]) === texto01(valor)))
-                      .map((a) => (
-                        <button key={a.acao} type="button" className="btn-secundario" onClick={() => clicar(a, linha)}>
-                          {a.rotulo}
-                        </button>
-                      ))}
-                  </td>
-                )}
               </tr>
             ))}
             {dados && !dados.items.length && (
@@ -347,14 +372,111 @@ export default function Grade({ url }: { url: string }) {
           modo="modal"
           cadastro={modal.cadastro}
           id={modal.id}
-          aoConcluir={(salvou) => {
+          aoConcluir={(recarregar) => {
             setModal(null)
-            if (salvou) setRecargas((n) => n + 1)
+            if (recarregar) setRecargas((n) => n + 1)
           }}
         />
       )}
     </div>
   )
+}
+
+/**
+ * Dropdown de um grupo de botões. Com ícone (linha), o gatilho é o ícone; sem (topo), o rótulo com ▾.
+ * A lista usa position: fixed para não ser cortada pela rolagem da tabela; fecha ao escolher,
+ * ao clicar fora, com Esc e ao rolar ou redimensionar a janela.
+ */
+function MenuBotoes({ grupo, itens, rotulo, onEscolher }: { grupo: Acao; itens: Acao[]; rotulo: string; onEscolher: (item: Acao) => void }) {
+  const [posicao, setPosicao] = useState<CSSProperties | null>(null)
+  const gatilho = useRef<HTMLButtonElement>(null)
+  const lista = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!posicao) return
+    const botoes = () => [...(lista.current?.querySelectorAll('button') ?? [])]
+    const fechar = () => setPosicao(null)
+    const fora = (e: MouseEvent) => {
+      const alvo = e.target as Node
+      if (!lista.current?.contains(alvo) && !gatilho.current?.contains(alvo)) fechar()
+    }
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        fechar()
+        gatilho.current?.focus()
+      } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault()
+        const todos = botoes()
+        const atual = todos.indexOf(document.activeElement as HTMLButtonElement)
+        const passo = e.key === 'ArrowDown' ? 1 : -1
+        todos[(atual + passo + todos.length) % todos.length]?.focus()
+      }
+    }
+    botoes()[0]?.focus({ preventScroll: true })
+    document.addEventListener('mousedown', fora)
+    document.addEventListener('keydown', tecla)
+    window.addEventListener('scroll', fechar, true)
+    window.addEventListener('resize', fechar)
+    return () => {
+      document.removeEventListener('mousedown', fora)
+      document.removeEventListener('keydown', tecla)
+      window.removeEventListener('scroll', fechar, true)
+      window.removeEventListener('resize', fechar)
+    }
+  }, [posicao])
+
+  /** Abaixo do gatilho; perto do fim da tela, acima. Na metade direita, alinhado pela direita. */
+  function abrir() {
+    const r = gatilho.current!.getBoundingClientRect()
+    const vertical = r.bottom > innerHeight * 0.65 ? { bottom: innerHeight - r.top + 4 } : { top: r.bottom + 4 }
+    const horizontal = r.left > innerWidth / 2 ? { right: innerWidth - r.right } : { left: r.left }
+    setPosicao({ ...vertical, ...horizontal })
+  }
+
+  return (
+    <>
+      <button
+        ref={gatilho}
+        type="button"
+        className={grupo.icone ? 'btn-icone grade-acao' : 'btn-primario'}
+        title={grupo.icone ? grupo.rotulo : undefined}
+        aria-label={rotulo}
+        aria-haspopup="menu"
+        aria-expanded={!!posicao}
+        onClick={() => (posicao ? setPosicao(null) : abrir())}
+      >
+        {grupo.icone ? <Icone nome={grupo.icone} /> : `${grupo.rotulo} ▾`}
+      </button>
+      {posicao && (
+        <div ref={lista} role="menu" className="menu-botoes" style={posicao}>
+          {itens.map((a) => (
+            <button
+              key={a.acao}
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setPosicao(null)
+                onEscolher(a)
+              }}
+            >
+              {a.icone && <Icone nome={a.icone} />}
+              {a.rotulo}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  )
+}
+
+/** Aplica o 'se' de cada botão à linha; o grupo leva só os itens visíveis e some se ficar vazio. */
+function visiveis(acoes: Acao[], linha: Linha): Acao[] {
+  const mostra = (a: Acao) => Object.entries(a.se ?? {}).every(([campo, valor]) => texto01(linha[campo]) === texto01(valor))
+  return acoes.flatMap((a) => {
+    if (!a.itens) return mostra(a) ? [a] : []
+    const itens = a.itens.filter(mostra)
+    return itens.length ? [{ ...a, itens }] : []
+  })
 }
 
 /** Troca {campo} pelo valor da linha: 'Desativar {nome}?' → 'Desativar Ana?'. */
@@ -376,10 +498,14 @@ function lerCondicoes(json: string | null): Condicao[] {
   }
 }
 
+const numerico = (c: Coluna) => c.tipo === 'inteiro' || c.tipo === 'decimal'
+
 /** Célula formatada conforme o tipo da coluna. */
 function formatar(coluna: Coluna, valor: unknown): string {
   if (valor === null || valor === undefined || valor === '') return '—'
   switch (coluna.tipo) {
+    case 'inteiro':
+      return String(valor) // sem separador de milhar: é o caso do id
     case 'decimal': {
       const casas = coluna.casas ?? 2
       return Number(valor).toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas })

@@ -77,7 +77,7 @@ Estes itens destravam os das fases seguintes.
 
 #### [x] 3a. Listagem padrão + consulta de usuários
 
-- Colunas em `config/grades/<nome>.php`, que um cliente pode substituir. Cada coluna tem tipo (texto, decimal, data, datetime, booleano, lista) e marcas de filtro, ordenação e busca.
+- Colunas em `config/grades/<nome>.php`, que um cliente pode substituir. Cada coluna tem tipo (texto, inteiro, decimal, data, datetime, booleano, lista) e marcas de filtro, ordenação e busca. O `id` é sempre a primeira coluna.
 - `core/Listagem.php` no backend; `components/Grade.tsx` e `FiltroAvancado.tsx` no frontend.
 - A grade tem pesquisa simples, montador de condições, ordenação e de 20 a 2000 linhas por página.
 - Ao abrir a tela, uma única requisição traz a definição, as opções e os dados. Ver [API.md](API.md#listagens) e [FRONTEND.md](FRONTEND.md#grade-listagens).
@@ -123,6 +123,7 @@ Estes itens destravam os das fases seguintes.
 - Ninguém desativa a si mesmo nem muda o próprio perfil.
 - Usuário desativado perde a sessão aberta na hora: o `AuthMiddleware` confere `ativo` no banco a cada requisição.
 - O formulário virou padrão de cadastro: abre no lugar da grade (`/usuarios/novo`, `/usuarios/5`), mantendo o menu, ou num modal. Quem decide é o `'modo'` do botão no controller. Cancelar e Salvar voltam para a grade com a mesma consulta, e Cancelar com alterações pergunta antes. Ver [FRONTEND.md](FRONTEND.md#telas-de-cadastro).
+- Na grade, os botões por linha são só ícones, à esquerda. Enviar link, Desativar e Ativar ficam no rodapé do formulário de edição, porque são ações do registro.
 - **Ficaram para quando houver uso real** o hook `usePermissao()` e a chave `permissao` nos botões. Hoje, tudo na tela exige a mesma permissão da rota (`usuarios`), então nenhum dos dois esconderia nada. Eles entram junto com a primeira tela que tiver botões com permissões diferentes.
 
 ### [ ] 4. Meu perfil completo

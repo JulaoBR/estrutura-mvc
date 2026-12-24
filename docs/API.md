@@ -117,7 +117,7 @@ return [
 |---|---|---|---|
 | `campo` | sim | | coluna do banco |
 | `titulo` | sim | | título no cabeçalho |
-| `tipo` | sim | | `texto`, `decimal`, `data` (DATE), `datetime`, `booleano` ou `lista` |
+| `tipo` | sim | | `texto`, `inteiro`, `decimal`, `data` (DATE), `datetime`, `booleano` ou `lista` |
 | `filtro` | não | `true` | `false` deixa a coluna só para visualização (fora dos filtros) |
 | `ordenar` | não | `true` | permite ordenar pela coluna |
 | `busca` | não | `false` | coluna entra na pesquisa simples; só no tipo `texto` |
@@ -127,7 +127,9 @@ return [
 - **Lista branca:** o `SELECT` traz só o `id` e as colunas do arquivo. Uma coluna que não está ali, como `senha_hash`, nunca sai na resposta, e filtro e ordenação também só aceitam essas colunas.
 - **Por cliente:** `config/clients/<dominio>/grades/<nome>.php`, se existir, substitui o arquivo padrão. Serve, por exemplo, para esconder colunas de um cliente.
 - **Validação:** erro no arquivo (tipo desconhecido, chave a mais, `busca` em coluna que não é texto...) vira 500, e o log aponta a posição, ex.: `Grade inválida em .../grades/usuarios.php, colunas[3]: tipo desconhecido 'numero'.`
-- A tabela precisa ter `id`: ele sai sempre e desempata a ordenação, para a paginação ficar estável.
+- **O `id` é sempre a primeira coluna.** A tabela precisa ter `id`: ele sai sempre, desempata a ordenação (a paginação fica estável) e aparece primeiro na grade.
+  - Sem `id` no arquivo, entra sozinho: `['campo' => 'id', 'titulo' => 'ID', 'tipo' => 'inteiro']`, com filtro e ordenação.
+  - Para mudar o título (ex.: `Código`), declare a coluna `id` no arquivo. Ela precisa ser a primeira, senão a grade dá erro 500.
 
 ### Controller
 
@@ -153,21 +155,44 @@ Listagem::consultar('usuarios', Usuario::query(), $request, opcoes: [...],
         ['acao' => 'novo', 'rotulo' => 'Novo usuário', 'formulario' => '/usuarios/novo'],
     ],
     acoes: [
-        ['acao' => 'editar', 'rotulo' => 'Editar', 'formulario' => '/usuarios/{id}'],                  // abre como tela
-        // ['acao' => 'editar', 'rotulo' => 'Editar', 'formulario' => '/usuarios/{id}', 'modo' => 'modal'],
-        ['acao' => 'desativar', 'rotulo' => 'Desativar', 'api' => 'PUT /usuarios/{id}/desativar',
-         'confirmar' => 'Desativar {nome}?', 'se' => ['ativo' => 1]],
+        ['acao' => 'editar', 'rotulo' => 'Editar', 'icone' => 'editar', 'formulario' => '/usuarios/{id}'],  // abre como tela
+        // ['acao' => 'editar', ..., 'formulario' => '/usuarios/{id}', 'modo' => 'modal'],                   // abre por cima
+        // ['acao' => 'excluir', 'rotulo' => 'Excluir', 'icone' => '...', 'api' => 'DELETE /produtos/{id}',
+        //  'confirmar' => 'Excluir {nome}?', 'se' => ['ativo' => 1]],
     ],
 );
 ```
 
-- `acoes`: botões por linha, na última coluna ("Ações").
-- `topo`: botões acima da grade, à direita (ex.: "Novo"). Não têm linha, então não aceitam `{campo}` nem `se`.
+**Grupo (dropdown).** Em `acoes` ou `topo`, um item com `itens` vira um botão que abre uma lista de botões:
+
+```php
+acoes: [
+    ['acao' => 'editar', 'rotulo' => 'Editar', 'icone' => 'editar', 'formulario' => '/produtos/{id}'],
+    ['acao' => 'mais', 'rotulo' => 'Mais ações', 'icone' => 'mais', 'itens' => [          // ⋮
+        ['acao' => 'excluir', 'rotulo' => 'Excluir', 'api' => 'DELETE /produtos/{id}', 'confirmar' => 'Excluir {nome}?'],
+        ['acao' => 'ver', 'rotulo' => 'Ver detalhes', 'icone' => 'documento', 'formulario' => '/produtos/{id}', 'modo' => 'modal'],
+    ]],
+],
+topo: [
+    ['acao' => 'novo', 'rotulo' => 'Novo produto', 'formulario' => '/produtos/novo'],
+    ['acao' => 'exportar', 'rotulo' => 'Exportar', 'itens' => [ /* botões */ ]],          // "Exportar ▾"
+],
+```
+
+- O grupo aceita só `acao`, `rotulo`, `icone` e `itens`. Na linha, `icone` é obrigatório (é o gatilho, ex.: `mais` = ⋮). No topo, `icone` é proibido: o gatilho é o `rotulo` com ▾.
+- `itens` é uma lista não vazia de botões comuns (tabela abaixo), sem grupo dentro de grupo. Na lista, cada item mostra o `rotulo` e, se houver, o `icone` (opcional nos itens).
+- O `se` vale por item. Um grupo que fica sem itens visíveis numa linha não aparece nela.
+- Cada controller escolhe o que fica solto e o que vai no grupo, e pode ter mais de um grupo.
+
+- `acoes`: botões por linha. Aparecem **só como ícone**, na coluna mais à esquerda, e o `rotulo` vira a dica ao passar o mouse.
+- `topo`: botões acima da grade, à direita (ex.: "Novo"), com o texto do `rotulo`. Não têm linha, então não aceitam `{campo}`, `se` nem `icone`.
+- **Ações sobre um registro** (desativar, enviar e-mail, aprovar...) ficam **dentro do formulário de edição** (`acoes` do `<Formulario>`, ver [FRONTEND.md](FRONTEND.md#ações-do-registro)). Na grade, deixe só o que abre o registro (ex.: Editar).
 
 | Chave | Obrigatória | Para quê |
 |---|---|---|
 | `acao` | sim | nome do botão (identifica o botão na tela) |
-| `rotulo` | sim | texto do botão |
+| `rotulo` | sim | texto do botão do topo; na linha, a dica do ícone (e o nome para leitor de tela) |
+| `icone` | só na linha (opcional nos itens de um grupo) | nome do ícone em `frontend/src/components/icones.tsx`, ex.: `editar`. Para um ícone novo, acrescente o SVG lá |
 | `api` | `api` **ou** `formulario` | `POST`, `PUT` ou `DELETE` + caminho. A própria `<Grade>` chama, mostra a mensagem da resposta e recarrega a página atual |
 | `confirmar` | não | só com `api`: pergunta antes de executar |
 | `formulario` | `api` **ou** `formulario` | caminho da tela de cadastro no frontend, ex.: `/usuarios/{id}` ou `/usuarios/novo`. O formulário precisa estar registrado em `frontend/src/cadastros.ts` ([FRONTEND.md](FRONTEND.md#telas-de-cadastro)) |
@@ -206,6 +231,7 @@ Ao abrir a tela, há **uma única requisição** (`definicao=1`) com a definiç�
 | Tipo | Operadores | Valor |
 |---|---|---|
 | `texto` | `contem`, `nao_contem`, `igual`, `diferente`, `comeca` | texto, até 100 caracteres; sem diferenciar maiúsculas |
+| `inteiro` | `igual`, `diferente`, `maior`, `menor`, `entre` | número inteiro, ex.: `42`; `entre` inclui os extremos |
 | `decimal` | `igual`, `diferente`, `maior`, `menor`, `entre` | número com ponto, ex.: `10.5`; `entre` inclui os extremos |
 | `data` | `igual`, `apartir`, `ate`, `entre` | `AAAA-MM-DD` |
 | `datetime` | `igual` (o dia inteiro), `apartir`, `ate`, `entre` | `AAAA-MM-DD` |
@@ -259,7 +285,7 @@ Use try/catch só quando for **tratar** o erro de verdade, por exemplo tentar ou
 | POST | `/api/auth/redefinir-senha` | pública | `{ token, senha }` → troca a senha (mínimo 8 caracteres) |
 | GET | `/api/menu` | logado | menu lateral (`config/menu.php` ou o do cliente), só com os itens que o usuário pode ver |
 | GET | `/api/home` | logado | dados da tela inicial |
-| GET | `/api/usuarios` | `usuarios` | listagem de usuários ([Listagens](#listagens), grade `config/grades/usuarios.php`), com os botões Editar, Enviar link, Desativar e Ativar |
+| GET | `/api/usuarios` | `usuarios` | listagem de usuários ([Listagens](#listagens), grade `config/grades/usuarios.php`), com o botão Editar (Enviar link, Desativar e Ativar ficam no formulário) |
 | GET | `/api/usuarios/perfis` | `usuarios` | `[{ id, nome }]` para o campo Perfil do formulário |
 | GET | `/api/usuarios/{id}` | `usuarios` | um usuário (sem a senha) |
 | POST | `/api/usuarios` | `usuarios` | `{ nome, login, email, perfil_id }` → cria **sem senha** e envia o link para definir a senha. E-mail obrigatório. Se o e-mail não sair, o usuário é criado assim mesmo e a mensagem avisa |
